@@ -87,3 +87,20 @@ jobs:
         run: docker compose logs --tail=80
       - if: always()
         run: docker compose down --volumes
+  hosted-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test Render image on an isolated database
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          stack() { docker compose -f compose.yaml -f compose.smoke.yaml "$@"; }
+          trap 'stack logs --tail=30 hosted; stack down --volumes' EXIT
+          stack up -d --build hosted
+          curl -fsS --retry 15 --retry-delay 3 --retry-all-errors http://127.0.0.1:10000/health
+          curl -fsS http://127.0.0.1:10000/ | grep -q ShopSphere
+          curl -fsS 'http://127.0.0.1:10000/api/v1/products?page_size=1' | python -c 'import json,sys; assert json.load(sys.stdin)["total"] == 50'
+          stack exec -T hosted celery -A app.jobs:celery inspect ping --timeout=5

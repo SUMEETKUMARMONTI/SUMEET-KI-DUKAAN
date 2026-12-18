@@ -1,0 +1,17 @@
+# Use with compose.yaml in a disposable CI project only.
+services:
+  hosted:
+    build:
+      context: .
+      dockerfile: Dockerfile.render
+    ports: ["127.0.0.1:10000:10000"]
+    volumes: ["socket:/var/run/postgresql"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres@/shop?host=/var/run/postgresql
+      REDIS_URL: redis://redis:6379/13
+      JWT_SECRET: ${JWT_SECRET:?Generate an ephemeral test key}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
