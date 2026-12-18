@@ -1,0 +1,169 @@
+from hashlib import sha256
+from secrets import compare_digest, token_urlsafe
+from threading import BoundedSemaphore
+from time import time
+
+import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.db import settings
+from app.models import AuthGrant, User
+
+from . import repository as repo
+from .schemas import Credentials, Pair, Profile, Reset
+
+hasher = PasswordHasher()
+_dummy = hasher.hash(token_urlsafe())
+_hash_slots = BoundedSemaphore(1 if settings.shop_hosted else 4)
+
+
+def _hash(password: str) -> str:
+    with _hash_slots:
+        return hasher.hash(password)
+
+
+_week = 7 * 86400
+
+
+def _digest(value: str) -> str:
+    return sha256(value.encode()).hexdigest()
+
+
+def _sign(g: AuthGrant, kind: str, expiry: int) -> str:
+    return jwt.encode(
+        dict(
+            sub=str(g.user_id),
+            sid=g.id,
+            kind=kind,
+            iat=int(time()),
+            exp=expiry,
+            jti=token_urlsafe(),
+        ),
+        settings.jwt_secret.get_secret_value(),
+        algorithm="HS256",
+    )
+
+
+def authenticate(db: Session, token: str, kind: str) -> tuple[User, AuthGrant]:
+    """Verify purpose, expiry, live session and single-use credentials."""
+    invalid = HTTPException(
+        401, "Invalid or expired token", headers={"WWW-Authenticate": "Bearer"}
+    )
+    try:
+        data = jwt.decode(
+            token,
+            settings.jwt_secret.get_secret_value(),
+            algorithms=["HS256"],
+            options={"require": ["exp", "iat", "sub", "kind", "sid", "jti"]},
+        )
+        if data["kind"] != kind:
+            raise invalid
+        user = repo.owner(db, int(data["sub"]), kind != "access")
+        g = repo.grant(db, data["sid"])
+    except (jwt.InvalidTokenError, ValueError, TypeError) as exc:
+        raise invalid from exc
+    if (
+        not user
+        or not g
+        or g.user_id != user.id
+        or g.expires_at <= time()
+        or g.kind != ("reset" if kind == "reset" else "refresh")
+    ):
+        raise invalid
+    if kind != "access" and not compare_digest(g.digest, _digest(token)):
+        if kind == "refresh":
+            db.delete(g)
+            db.commit()
+        raise invalid
+    return user, g
+
+
+def register(db: Session, body: Credentials) -> Profile:
+    """Only trusted operators may assign elevated roles."""
+    user = User(
+        email=body.email.lower(),
+        password_hash=_hash(body.password.get_secret_value()),
+        role="customer",
+    )
+    try:
+        repo.save(db, user)
+        result = Profile.model_validate(user)
+        db.commit()
+        return result
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "Email already registered") from exc
+
+
+def _new(db: Session, user: User, kind: str, ttl: int) -> AuthGrant:
+    g = AuthGrant(
+        user_id=user.id,
+        kind=kind,
+        digest=_digest(token_urlsafe()),
+        expires_at=int(time()) + ttl,
+    )
+    repo.save(db, g)
+    return g
+
+
+def _issue(db: Session, g: AuthGrant) -> Pair:
+    refresh = _sign(g, "refresh", g.expires_at)
+    g.digest = _digest(refresh)
+    result = Pair(
+        access_token=_sign(g, "access", min(int(time()) + 900, g.expires_at)),
+        refresh_token=refresh,
+        expires_in=min(900, g.expires_at - int(time())),
+    )
+    db.commit()
+    return result
+
+
+def login(db: Session, body: Credentials) -> Pair:
+    """Perform an Argon2 verification even for unknown accounts."""
+    user = repo.by_email(db, body.email)
+    try:
+        with _hash_slots:
+            hasher.verify(
+                user.password_hash if user else _dummy, body.password.get_secret_value()
+            )
+    except VerifyMismatchError:
+        raise HTTPException(401, "Invalid credentials") from None
+    if not user:
+        raise HTTPException(401, "Invalid credentials")
+    return _issue(db, _new(db, user, "refresh", _week))
+
+
+def refresh(db: Session, token: str) -> Pair:
+    """Rotate the refresh credential under the account lock."""
+    return _issue(db, authenticate(db, token, "refresh")[1])
+
+
+def logout(db: Session, token: str) -> None:
+    """Invalidate both tokens for this device."""
+    db.delete(authenticate(db, token, "refresh")[1])
+    db.commit()
+
+
+def request_reset(db: Session, email: str) -> str | None:
+    """Replace previous reset grants and return a token only to the mailer."""
+    user = repo.by_email(db, email)
+    if not user:
+        return None
+    repo.revoke(db, user.id, "reset")
+    g = _new(db, user, "reset", 900)
+    token = _sign(g, "reset", g.expires_at)
+    g.digest = _digest(token)
+    db.commit()
+    return token
+
+
+def reset(db: Session, body: Reset) -> None:
+    """Consume the reset and sign out all devices atomically."""
+    user, _ = authenticate(db, body.token, "reset")
+    user.password_hash = _hash(body.new_password.get_secret_value())
+    repo.revoke(db, user.id)
+    db.commit()

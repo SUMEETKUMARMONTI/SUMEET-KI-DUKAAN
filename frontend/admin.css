@@ -1,0 +1,153 @@
+.admin,
+.reviews {
+  max-width: 1100px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.reviews {
+  max-width: 760px;
+  margin: 56px auto;
+  border-top: 1px solid #ddd;
+  padding-top: 32px;
+}
+.reviews b,
+.risk,
+.admin [role="alert"],
+.reviews [role="alert"] {
+  color: #ad400d;
+}
+.admin [role="status"],
+.reviews [role="status"] {
+  color: #216249;
+  margin: 15px 0;
+}
+.admin h3 {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.admin select,
+.reviews select,
+.admin input[name="q"] {
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  padding: 10px;
+  background: white;
+  max-width: 100%;
+}
+.metrics,
+.dashgrid,
+.fields {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.metrics > *,
+.panel {
+  padding: 22px;
+  border: 1px solid #e6e3dd;
+  border-radius: 18px;
+  text-align: left;
+}
+.metrics > * {
+  font-size: 14px;
+  background: #f8f7f4;
+}
+.metrics > *:first-child {
+  background: #ffdbbb;
+}
+.metrics svg {
+  margin-bottom: 16px;
+  width: 20px;
+}
+.metrics b {
+  display: block;
+  font-size: clamp(22px, 2.3vw, 32px);
+  letter-spacing: -0.04em;
+}
+.dashgrid {
+  grid-template-columns: 1.8fr 1fr;
+}
+.admin .line {
+  width: 100%;
+}
+.readout {
+  margin: 12px 0;
+  color: #72432e;
+}
+.bars {
+  height: 180px;
+  display: flex;
+  gap: 2px;
+  background: repeating-linear-gradient(#ebe9e7 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid #eee;
+}
+.bars button {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+}
+.bars span {
+  background: #ffb780;
+  width: 80%;
+  max-width: 42px;
+  border-radius: 5px 5px 0 0;
+}
+.bars button[aria-pressed="true"] {
+  background: #fff4e9;
+}
+.bars button[aria-pressed="true"] span {
+  background: #e65712;
+}
+.fields {
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+}
+.fields select {
+  display: block;
+  margin-top: 7px;
+  width: 100%;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fields .check input {
+  width: auto;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dashgrid,
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .panel,
+  .metrics > * {
+    padding: 14px;
+  }
+  .admin h3 {
+    font-size: 18px;
+  }
+  .admin .tabs {
+    gap: 4px;
+  }
+  .admin .tabs button {
+    padding: 10px;
+  }
+  .admin .row {
+    flex-wrap: wrap;
+  }
+  .bars {
+    gap: 0;
+  }
+  .admin input[name="q"] {
+    width: 65%;
+  }
+}

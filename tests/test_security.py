@@ -1,0 +1,92 @@
+import os
+from unittest.mock import Mock
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+from redis import Redis, RedisError
+
+from app.auth import router
+from app.db import settings
+from app.main import app
+
+
+def _quota(monkeypatch: pytest.MonkeyPatch, store: Redis) -> None:
+    host = uuid4().hex
+    key = f"auth:{host}:/api/v1/auth/login"
+    monkeypatch.setattr(router, "cache", store)
+    try:
+        with TestClient(app, client=(host, 4000)) as client:
+            for _ in range(10):
+                response = client.post(
+                    "/api/v1/auth/login", json={"password": "sensitive-demo"}
+                )
+                assert response.status_code == 422
+                assert "sensitive-demo" not in response.text
+            denied = client.post("/api/v1/auth/login", json={})
+            assert denied.status_code == 429 and denied.headers["Retry-After"] == "60"
+            assert 0 < store.ttl(key) <= 60
+            store.expire(key, 0)
+            assert client.post("/api/v1/auth/login", json={}).status_code == 422
+    finally:
+        store.delete(key)
+        store.close()
+
+
+def test_local_quota(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run the actual Lua counter without a network dependency."""
+    from fakeredis import FakeRedis
+
+    _quota(monkeypatch, FakeRedis())
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not os.environ.get("SHOP_TEST_REDIS"),
+    reason="Set SHOP_TEST_REDIS to an isolated Redis service",
+)
+def test_redis_quota(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify quota expiry and Lua against Redis with a unique client key."""
+    _quota(monkeypatch, Redis.from_url(os.environ["SHOP_TEST_REDIS"], socket_timeout=3))
+
+
+def test_outage(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail closed without revealing broker diagnostics."""
+    monkeypatch.setattr(
+        router.cache, "eval", Mock(side_effect=RedisError("internal-host"))
+    )
+    with TestClient(app) as c:
+        response = c.post("/api/v1/auth/login", json={})
+        assert response.status_code == 503 and "internal-host" not in response.text
+
+
+def test_origins_and_authentication() -> None:
+    """Check preflight and reject malformed credentials on private routes."""
+    with TestClient(app) as c:
+        for origin, expected in [
+            (settings.cors_origin, 200),
+            ("https://outside.invalid", 400),
+        ]:
+            res = c.options(
+                "/api/v1/cart",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "authorization",
+                },
+            )
+            assert res.status_code == expected
+        for path in ["admin/dashboard", "cart", "orders", "auth/me"]:
+            res = c.get("/api/v1/" + path, headers={"Authorization": "Bearer invalid"})
+            assert (
+                res.status_code == 401 and res.headers["www-authenticate"] == "Bearer"
+            )
+
+
+def test_mail_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A temporary SMTP outage must not expose reset codes in logs."""
+    logger = Mock()
+    monkeypatch.setattr(router, "SMTP", Mock(side_effect=OSError("connection lost")))
+    monkeypatch.setattr(router.logging.getLogger("shopsphere"), "error", logger)
+    router.send_reset("user@example.com", "private-code")
+    logger.assert_called_once_with('{"event":"reset_delivery_failed"}')

@@ -1,0 +1,89 @@
+name: ShopSphere quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m pre_commit validate-config
+      - run: python -m ruff check app tests migrations
+      - run: python -m black --check app tests migrations
+      - run: python -m mypy app
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storefront
+          path: frontend/dist
+          if-no-files-found: error
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose config --quiet
+      - run: docker compose up -d --build storefront worker beat
+      - name: Check schema and storefront proxy
+        run: |
+          docker compose exec -T api alembic check
+          curl --fail --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:5173/api/v1/health
+          curl --fail http://127.0.0.1:5173/ | grep -q ShopSphere
+      - name: Test with PostgreSQL and Redis
+        run: |
+          docker compose exec -T \
+            -e SHOP_TEST_POSTGRES=postgresql+psycopg://postgres@/shop?host=/var/run/postgresql \
+            -e SHOP_TEST_REDIS=redis://redis:6379/15 \
+            -e COVERAGE_FILE=/tmp/.coverage \
+            api python -m pytest -q -p no:cacheprovider --cov=app --cov-report=term-missing --cov-report=xml:/tmp/coverage.xml --cov-fail-under=80
+      - if: always()
+        run: docker compose cp api:/tmp/coverage.xml coverage.xml
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-coverage
+          path: coverage.xml
+      - if: failure()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down --volumes

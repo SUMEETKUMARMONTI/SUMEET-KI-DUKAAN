@@ -1,0 +1,142 @@
+import logging
+from email.message import EmailMessage
+from ipaddress import ip_address
+from smtplib import SMTP
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis import Redis, RedisError
+from sqlalchemy.orm import Session
+
+from app.db import get_session, settings
+from app.mail import send_hosted
+from app.models import User
+
+from . import service
+from .schemas import Account, Credentials, Pair, Profile, Refresh, Reset
+
+DB = Annotated[Session, Depends(get_session)]
+cache = Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2)
+
+
+def limit(request: Request) -> None:
+    """Apply an atomic per-client, per-route one-minute quota."""
+    client = request.client.host if request.client else "unknown"
+    if settings.shop_hosted:
+        try:
+            client = str(
+                ip_address(
+                    request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+                )
+            )
+        except ValueError:
+            pass
+    key = f"auth:{client}:{request.url.path}"
+    try:
+        count: object = cache.eval(
+            "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n",
+            1,
+            key,
+        )
+    except RedisError:
+        raise HTTPException(503, "Authentication temporarily unavailable") from None
+    if not isinstance(count, int):
+        raise HTTPException(503, "Authentication temporarily unavailable")
+    if count > 10:
+        raise HTTPException(429, "Too many requests", headers={"Retry-After": "60"})
+
+
+router = APIRouter(prefix="/auth", tags=["Authentication"])
+write = [Depends(limit)]
+
+
+def current_user(
+    db: DB,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
+    ],
+) -> User:
+    """Resolve an active bearer session."""
+    if not credentials:
+        raise HTTPException(
+            401, "Bearer token required", headers={"WWW-Authenticate": "Bearer"}
+        )
+    return service.authenticate(db, credentials.credentials, "access")[0]
+
+
+def require_admin(user: Annotated[User, Depends(current_user)]) -> User:
+    """Check the database role on every admin request."""
+    if user.role != "admin":
+        raise HTTPException(403, "Administrator required")
+    return user
+
+
+@router.get("/me", response_model=Profile)
+def me(user: Annotated[User, Depends(current_user)]) -> User:
+    """Return the signed-in account."""
+    return user
+
+
+@router.get("/admin", response_model=Profile)
+def admin(user: Annotated[User, Depends(require_admin)]) -> User:
+    """Verify administrator permissions."""
+    return user
+
+
+@router.post("/register", status_code=201, dependencies=write)
+def register(body: Credentials, db: DB) -> Profile:
+    """Create a customer account."""
+    return service.register(db, body)
+
+
+@router.post("/login", dependencies=write)
+def login(body: Credentials, db: DB) -> Pair:
+    """Start a device session."""
+    return service.login(db, body)
+
+
+@router.post("/refresh", dependencies=write)
+def refresh(body: Refresh, db: DB) -> Pair:
+    """Exchange the current refresh token once."""
+    return service.refresh(db, body.refresh_token)
+
+
+@router.post("/logout", status_code=204, dependencies=write)
+def logout(body: Refresh, db: DB) -> None:
+    """Close the current device session."""
+    service.logout(db, body.refresh_token)
+
+
+def send_reset(email: str, token: str) -> None:
+    """Deliver a recovery code to the local SMTP inbox."""
+    message = EmailMessage()
+    message["To"] = email
+    message["From"] = "support@shopsphere.test"
+    message["Subject"] = "Reset your ShopSphere password"
+    message.set_content(f"Enter this code within 15 minutes:\n\n{token}\n")
+    try:
+        if settings.shop_hosted:
+            send_hosted(message)
+            return
+        with SMTP(settings.smtp_host, 1025, timeout=5) as smtp:
+            smtp.send_message(message)
+    except OSError:
+        logging.getLogger("shopsphere").error('{"event":"reset_delivery_failed"}')
+
+
+@router.post("/forgot-password", status_code=202, dependencies=write)
+def forgot(body: Account, db: DB, tasks: BackgroundTasks) -> dict[str, str]:
+    """Return the same response regardless of account existence."""
+    if settings.shop_hosted and not settings.resend_api_key:
+        raise HTTPException(503, "Password recovery is unavailable on this demo.")
+    token = service.request_reset(db, body.email)
+    if token:
+        tasks.add_task(send_reset, body.email.lower(), token)
+    return {"message": "If registered, check your inbox."}
+
+
+@router.post("/reset-password", status_code=204, dependencies=write)
+def reset(body: Reset, db: DB) -> None:
+    """Set a new password using the emailed code."""
+    service.reset(db, body)

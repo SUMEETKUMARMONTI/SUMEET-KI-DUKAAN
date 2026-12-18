@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { api, money, session, current } from "./api.ts";
+const pair = { access_token: "access", refresh_token: "refresh" };
+test("money uses integer cents", () => assert.equal(money(10497), "$104.97"));
+test("concurrent 401s share one rotation and retry with the replacement", async (t) => {
+  session(pair);
+  let rotations = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.endsWith("auth/refresh")) {
+      rotations++;
+      assert.deepEqual(JSON.parse(options.body), { refresh_token: "refresh" });
+      return Response.json({ access_token: "new", refresh_token: "rotated" });
+    }
+    return options.headers.Authorization === "Bearer new"
+      ? Response.json({ ok: true })
+      : new Response(null, { status: 401 });
+  });
+  const rows = await Promise.all([api("cart"), api("orders")]);
+  assert.deepEqual(rows, [{ ok: true }, { ok: true }]);
+  assert.equal(rotations, 1);
+  assert.equal(current().refresh_token, "rotated");
+  session(null);
+});
+test("expired sessions are cleared on failed refresh", async (t) => {
+  session(pair);
+  const events = [];
+  globalThis.window = { dispatchEvent: (e) => events.push(e.type) };
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: { message: "Expired" } }, { status: 401 }),
+  );
+  try {
+    await assert.rejects(api("cart"), /Expired/);
+    assert.equal(current(), null);
+    assert.deepEqual(events, ["expired"]);
+  } finally {
+    delete globalThis.window;
+  }
+});
+test("propagates API errors and handles empty responses", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url, options) =>
+    options.method === "DELETE"
+      ? new Response(null, { status: 204 })
+      : Response.json({ error: { message: "Out of stock" } }, { status: 409 }),
+  );
+  await assert.rejects(api("checkout", "POST", {}), /Out of stock/);
+  assert.equal(await api("products/1", "DELETE"), undefined);
+});
+
+test("a late unauthorized write never retries under another account", async (t) => {
+  session(pair);
+  const replacement = { access_token: "other", refresh_token: "other-refresh" };
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    session(null);
+    session(replacement);
+    return new Response(null, { status: 401 });
+  });
+  try {
+    await assert.rejects(
+      api("cart/items", "POST", { product_id: 2, quantity: 1 }),
+      /Session changed/,
+    );
+    assert.equal(fetchMock.mock.callCount(), 1);
+    assert.equal(current(), replacement);
+  } finally {
+    session(null);
+  }
+});

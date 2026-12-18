@@ -1,0 +1,82 @@
+services:
+  storefront:
+    build:
+      context: ./frontend
+      args:
+        VITE_STRIPE_PUBLISHABLE_KEY: ${VITE_STRIPE_PUBLISHABLE_KEY:-}
+    ports: ["127.0.0.1:5173:80"]
+    depends_on:
+      - api
+  db:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - data:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d shop && test \"$$(cat /proc/1/comm)\" = postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["127.0.0.1:8025:8025"]
+  migrate:
+    build: .
+    command: alembic upgrade head
+    volumes: ["socket:/var/run/postgresql"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["socket:/var/run/postgresql"]
+    environment:
+
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:5173}
+      - JWT_SECRET
+      - STRIPE_SECRET_KEY
+      - STRIPE_WEBHOOK_SECRET
+    depends_on:
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    build: .
+    command: celery -A app.jobs:celery worker --loglevel=INFO --concurrency=2
+    environment:
+      - STRIPE_SECRET_KEY
+    volumes: ["socket:/var/run/postgresql"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+  beat:
+    build: .
+    command: celery -A app.jobs:celery beat --loglevel=INFO --schedule=/tmp/shopbeat
+    depends_on:
+      redis:
+        condition: service_healthy
+volumes:
+  data:
+  socket:
+
+
+

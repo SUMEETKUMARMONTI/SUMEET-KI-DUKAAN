@@ -1,0 +1,25 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: Ruff
+        language: system
+        entry: python -m ruff check
+        types: [python]
+      - id: black
+        name: Black
+        language: system
+        entry: python -m black --check
+        types: [python]
+      - id: mypy
+        name: mypy
+        language: system
+        entry: python -m mypy app
+        pass_filenames: false
+        types: [python]
+      - id: prettier
+        name: Frontend formatting
+        language: system
+        entry: npm --prefix frontend run format:check
+        files: ^frontend/.*\.(ts|tsx|css|mjs)$
+        pass_filenames: false

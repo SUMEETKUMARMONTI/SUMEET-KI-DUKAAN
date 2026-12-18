@@ -1,0 +1,5 @@
+-r requirements-runtime.txt
+pytest==8.4.0
+factory-boy==3.3.3
+pytest-cov==6.2.1
+fakeredis[lua]==2.31.1

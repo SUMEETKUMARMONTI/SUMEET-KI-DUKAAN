@@ -1,0 +1,910 @@
+import { useEffect, useState, useRef, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  ArrowLeft,
+  ShoppingBag,
+  UserRound,
+  Search,
+  Plus,
+  Minus,
+  Trash2,
+  SlidersHorizontal,
+  Orbit,
+  Check,
+  X,
+  ChevronDown,
+  Heart,
+  Package,
+  LoaderCircle,
+} from "lucide-react";
+import {
+  api,
+  session,
+  current,
+  money,
+  type Product,
+  type Cart,
+  type Order,
+  type Pair,
+} from "./api";
+import Payment from "./Payment";
+import Admin from "./Admin";
+import Reviews from "./Reviews";
+import slugs from "./slugs.json";
+import "./style.css";
+
+type View =
+  | "shop"
+  | "detail"
+  | "login"
+  | "register"
+  | "forgot-password"
+  | "reset-password"
+  | "cart"
+  | "checkout"
+  | "orders"
+  | "receipt"
+  | "admin"
+  | "account"
+  | "saved";
+const empty: Cart = { items: [], total_cents: 0 };
+const initial = {
+  category: "",
+  q: "",
+  sort: "featured",
+  page: 1,
+  min_price: "",
+  max_price: "",
+  in_stock: "",
+};
+function Photo({ p, index = 0 }: { p: Product; index?: number }) {
+  const i = slugs.indexOf(p.slug),
+    [bad, set] = useState(false);
+  if (p.images[index] && !bad)
+    return (
+      <img
+        src={p.images[index]}
+        alt={p.name}
+        onError={() => set(true)}
+        referrerPolicy="no-referrer"
+      />
+    );
+  if (i < 0) return <Package size={60} />;
+  return (
+    <div
+      className="photo"
+      role="img"
+      aria-label={p.name}
+      style={{
+        backgroundImage: "url(/" + Math.floor(i / 25) + ".png)",
+        backgroundPosition:
+          (i % 5) * 25 + "% " + (Math.floor(i / 5) % 5) * 25 + "%",
+      }}
+    />
+  );
+}
+function App() {
+  const [admin, setAdmin] = useState(false);
+  const [view, setView] = useState<View>("shop"),
+    [email, setEmail] = useState(""),
+    [cart, setCart] = useState(empty),
+    [p, setProduct] = useState<Product>(),
+    [gallery, setGallery] = useState(0),
+    [qty, setQuantity] = useState(1);
+  const [categories, setCategories] = useState<
+      { name: string; slug: string }[]
+    >([]),
+    [f, setFilters] = useState(initial),
+    [search, setSearch] = useState(""),
+    [filters, setFiltersOpen] = useState(false);
+  const [list, setProducts] = useState<Product[]>([]),
+    [total, setTotal] = useState(0),
+    [loading, setLoading] = useState(true),
+    [failure, setFailure] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]),
+    [order, setOrder] = useState<Order>(),
+    [opage, setOrderPage] = useState(1),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [toast, setToast] = useState(""),
+    [waiting, setWaiting] = useState(false);
+  const [saved, setSaved] = useState<Product[]>(() =>
+    JSON.parse(localStorage.getItem("favorites") || "[]"),
+  );
+  const after = useRef<View>("shop"),
+    grid = useRef<HTMLElement>(null);
+  const go = (v: View) => {
+    setError("");
+    setView(v);
+    window.scrollTo(0, 0);
+  };
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const login = (v: View) => {
+    after.current = v;
+    go("login");
+  };
+  const reset = () => {
+    session(null);
+    setCart(empty);
+    setEmail("");
+    setAdmin(false);
+    setOrders([]);
+    setOrder(undefined);
+    setWaiting(false);
+  };
+  useEffect(() => {
+    const expired = () => {
+      reset();
+      login("shop");
+      setError("Session expired. Please sign in again.");
+    };
+    window.addEventListener("expired", expired);
+    return () => window.removeEventListener("expired", expired);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 2800);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    let stale = false;
+    setLoading(true);
+    setFailure("");
+    const params = new URLSearchParams({ page_size: "12" });
+    for (const [k, v] of Object.entries(f))
+      if (v !== "") params.set(k, String(v));
+    Promise.all([
+      api<{ items: Product[]; total: number }>("products?" + params),
+      api<typeof categories>("categories"),
+    ])
+      .then(([d, c]) => {
+        if (!stale) {
+          setProducts(d.items);
+          setTotal(d.total);
+          setCategories(c);
+        }
+      })
+      .catch((e) => {
+        if (!stale) setFailure(e.message);
+      })
+      .finally(() => {
+        if (!stale) setLoading(false);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [f]);
+  const browse = (changes: Partial<typeof initial>, scroll = true) => {
+    setView("shop");
+    setError("");
+    setFilters({ ...f, page: 1, ...changes });
+    if (scroll) requestAnimationFrame(() => grid.current?.scrollIntoView());
+    else window.scrollTo(0, 0);
+  };
+  const home = () => {
+    setSearch("");
+    setFiltersOpen(false);
+    browse(initial, false);
+  };
+  const show = (id: number) =>
+    run(async () => {
+      setProduct(await api<Product>("products/" + id));
+      setQuantity(1);
+      setGallery(0);
+      go("detail");
+    });
+  const bag = () =>
+    !email
+      ? login("cart")
+      : run(async () => {
+          setCart(await api<Cart>("cart"));
+          go("cart");
+        });
+  const add = (product: Product, n: number) => {
+    if (!email) {
+      setProduct(product);
+      setQuantity(n);
+      setGallery(0);
+      login("detail");
+      return;
+    }
+    run(async () => {
+      setCart(
+        await api<Cart>("cart/items", "POST", {
+          product_id: product.id,
+          quantity: n,
+        }),
+      );
+      setToast("Added to your bag");
+    });
+  };
+  const update = (id: number, n: number) =>
+    run(async () =>
+      setCart(
+        await api<Cart>(
+          "cart/items/" + id,
+          n ? "PUT" : "DELETE",
+          n ? { quantity: n } : undefined,
+        ),
+      ),
+    );
+  const history = (page = 1) =>
+    run(async () => {
+      setOrders(await api<Order[]>("orders?page=" + page));
+      setOrderPage(page);
+      go("orders");
+    });
+  const receipt = (id: number) =>
+    run(async () => {
+      setOrder(await api<Order>("orders/" + id));
+      setWaiting(false);
+      go("receipt");
+    });
+  useEffect(() => {
+    if (!waiting || !order || view !== "receipt") return;
+    let live = true,
+      tries = 0;
+    const timer = setInterval(async () => {
+      try {
+        const d = await api<Order>("orders/" + order.id);
+        if (live && d.status !== "pending") {
+          setOrder(d);
+          setWaiting(false);
+        }
+      } catch {
+        clearInterval(timer);
+      }
+      if (++tries >= 10) clearInterval(timer);
+    }, 2000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [waiting, order, view]);
+  const auth = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.currentTarget));
+    run(async () => {
+      if (view === "forgot-password" || view === "reset-password") {
+        await api("auth/" + view, "POST", data);
+        setToast(
+          view === "forgot-password"
+            ? "Check your inbox for a reset code"
+            : "Password updated",
+        );
+        go(view === "forgot-password" ? "reset-password" : "login");
+        return;
+      }
+      if (view === "register") await api("auth/register", "POST", data);
+      session(await api<Pair>("auth/login", "POST", data));
+      const profile = await api<{ role: string; email: string }>("auth/me");
+      setAdmin(profile.role === "admin");
+      setEmail(profile.email);
+      setCart(await api<Cart>("cart"));
+      go(after.current);
+      setToast("Signed in");
+    });
+  };
+  const toggle = (item: Product) => {
+    const next = saved.some((s) => s.id === item.id)
+      ? saved.filter((s) => s.id !== item.id)
+      : [...saved, item];
+    setSaved(next);
+    localStorage.setItem("favorites", JSON.stringify(next));
+  };
+  const cards = (items: Product[]) => (
+    <div className="cards">
+      {items.map((item) => (
+        <article key={item.id}>
+          <button className="picture" onClick={() => show(item.id)}>
+            <Photo p={item} />
+          </button>
+          <button
+            className="heart"
+            aria-label={"Save " + item.name}
+            aria-pressed={saved.some((s) => s.id === item.id)}
+            onClick={() => toggle(item)}
+          >
+            <Heart size={18} />
+          </button>
+          <div className="row">
+            <button className="text-left" onClick={() => show(item.id)}>
+              <small>{item.category.name}</small>
+              <strong>{item.name}</strong>
+              {money(item.price_cents)}
+            </button>
+            {item.stock ? (
+              <button
+                className="circle"
+                disabled={busy}
+                aria-label={"Add " + item.name}
+                onClick={() => add(item, 1)}
+              >
+                <Plus size={19} />
+              </button>
+            ) : (
+              <small>Sold out</small>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+  const lines = (basket: Cart, edit = false) => (
+    <>
+      {basket.items.map((i) => (
+        <div className="line" key={i.product_id}>
+          <div>
+            <strong>{i.product_name}</strong>
+            {i.quantity} × {money(i.unit_price_cents)}
+            {i.available === false && <p>Unavailable</p>}
+          </div>
+          {edit && (
+            <div className="flex items-center gap-3">
+              <button
+                aria-label="Decrease"
+                disabled={busy || i.quantity === 1}
+                onClick={() => update(i.product_id, i.quantity - 1)}
+              >
+                <Minus size={16} />
+              </button>
+              {i.quantity}
+              <button
+                aria-label="Increase"
+                disabled={busy}
+                onClick={() => update(i.product_id, i.quantity + 1)}
+              >
+                <Plus size={16} />
+              </button>
+              <button
+                aria-label="Remove"
+                disabled={busy}
+                onClick={() => update(i.product_id, 0)}
+              >
+                <Trash2 size={18} />
+              </button>
+            </div>
+          )}
+          <b>{money(i.quantity * i.unit_price_cents)}</b>
+        </div>
+      ))}
+      <div className="row text-xl font-bold">
+        <span>Total</span>
+        {money(basket.total_cents)}
+      </div>
+    </>
+  );
+  const authTitle = {
+    login: "Sign in",
+    register: "Create account",
+    "forgot-password": "Send reset code",
+    "reset-password": "Reset password",
+  };
+  return (
+    <>
+      <header>
+        <div className="wrap bar">
+          <button className="brand" onClick={home}>
+            <Orbit />
+            ShopSphere
+          </button>
+          <form
+            className="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              browse({ ...initial, q: search.trim() });
+            }}
+          >
+            <Search size={19} />
+            <input
+              placeholder="Search products"
+              aria-label="Search products"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              maxLength={100}
+            />
+            {search && (
+              <button type="button" aria-label="Clear" onClick={home}>
+                <X size={17} />
+              </button>
+            )}
+          </form>
+          <nav>
+            <button aria-label="Saved items" onClick={() => go("saved")}>
+              <Heart />
+            </button>
+            <button
+              aria-label="Account"
+              onClick={() => (email ? go("account") : login("shop"))}
+            >
+              <UserRound />
+              <span>{email ? "Account" : "Sign in"}</span>
+            </button>
+            <button aria-label="Shopping bag" onClick={bag}>
+              <ShoppingBag />
+              <b>{cart.items.reduce((n, i) => n + i.quantity, 0)}</b>
+            </button>
+          </nav>
+        </div>
+      </header>
+      {toast && (
+        <div role="status" className="toast">
+          <Check size={17} />
+          {toast}
+        </div>
+      )}
+      {error && (
+        <div className="toast warning" role="alert">
+          {error}
+          <button aria-label="Dismiss" onClick={() => setError("")}>
+            <X />
+          </button>
+        </div>
+      )}
+      <main className="wrap">
+        {view === "shop" ? (
+          <>
+            {!f.category &&
+              !f.q &&
+              f.page === 1 &&
+              !f.in_stock &&
+              !f.min_price &&
+              !f.max_price && (
+                <section className="hero">
+                  <div className="art" />
+                  <div className="copy">
+                    <small>THE AUDIO EDIT</small>
+                    <h1>
+                      Find your
+                      <br />
+                      sound.
+                    </h1>
+                    <button
+                      className="primary"
+                      onClick={() => browse({ ...initial, category: "audio" })}
+                    >
+                      Shop audio <ArrowRight size={18} />
+                    </button>
+                  </div>
+                </section>
+              )}
+            <section ref={grid} className="catalog">
+              <div className="row">
+                <h2>
+                  {f.q
+                    ? "Results for “" + f.q + "”"
+                    : f.category
+                      ? categories.find((c) => c.slug === f.category)?.name
+                      : "Shop essentials"}
+                </h2>
+                <div className="tools">
+                  <button
+                    className="pill"
+                    aria-expanded={filters}
+                    onClick={() => setFiltersOpen(!filters)}
+                  >
+                    <SlidersHorizontal size={16} />
+                    Filters
+                  </button>
+                  <label className="pill">
+                    <select
+                      aria-label="Sort products"
+                      value={f.sort}
+                      onChange={(e) => browse({ sort: e.target.value })}
+                    >
+                      <option value="featured">Featured</option>
+                      <option value="newest">Newest</option>
+                      <option value="price_asc">Price: low to high</option>
+                      <option value="price_desc">Price: high to low</option>
+                      <option value="name">Name</option>
+                    </select>
+                    <ChevronDown size={15} />
+                  </label>
+                </div>
+              </div>
+              <div className="tabs">
+                {[{ name: "All products", slug: "" }, ...categories].map(
+                  (c) => (
+                    <button
+                      key={c.slug}
+                      className={
+                        "pill " + (f.category === c.slug ? "selected" : "")
+                      }
+                      onClick={() => browse({ category: c.slug })}
+                    >
+                      {c.name}
+                    </button>
+                  ),
+                )}
+              </div>
+              {filters && (
+                <form
+                  className="filters"
+                  key={JSON.stringify(f)}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const d = new FormData(e.currentTarget);
+                    const cents = (key: string) =>
+                      d.get(key)
+                        ? String(Math.round(Number(d.get(key)) * 100))
+                        : "";
+                    browse({
+                      min_price: cents("min"),
+                      max_price: cents("max"),
+                      in_stock: d.has("stock") ? "true" : "",
+                    });
+                  }}
+                >
+                  {["min", "max"].map((v, i) => (
+                    <label key={v}>
+                      {i ? "Maximum" : "Minimum"} $
+                      <input
+                        type="number"
+                        name={v}
+                        min="0"
+                        step=".01"
+                        defaultValue={
+                          (i ? f.max_price : f.min_price)
+                            ? Number(i ? f.max_price : f.min_price) / 100
+                            : ""
+                        }
+                      />
+                    </label>
+                  ))}
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="stock"
+                      defaultChecked={!!f.in_stock}
+                    />{" "}
+                    In stock
+                  </label>
+                  <button className="primary">Apply</button>
+                  <button type="button" onClick={home}>
+                    Reset
+                  </button>
+                </form>
+              )}
+              {loading ? (
+                <div className="loading">
+                  <LoaderCircle className="animate-spin" /> Loading products
+                </div>
+              ) : failure ? (
+                <div>
+                  {failure}{" "}
+                  <button className="underline" onClick={home}>
+                    Retry
+                  </button>
+                </div>
+              ) : total ? (
+                cards(list)
+              ) : (
+                <p>
+                  No matching products.{" "}
+                  <button className="underline" onClick={home}>
+                    Clear filters
+                  </button>
+                </p>
+              )}
+              {!loading && total > 12 && (
+                <div className="pager">
+                  <button
+                    disabled={f.page === 1}
+                    onClick={() => browse({ page: f.page - 1 })}
+                  >
+                    <ArrowLeft />
+                  </button>
+                  {f.page} / {Math.ceil(total / 12)}
+                  <button
+                    disabled={f.page * 12 >= total}
+                    onClick={() => browse({ page: f.page + 1 })}
+                  >
+                    <ArrowRight />
+                  </button>
+                </div>
+              )}
+            </section>
+          </>
+        ) : (
+          <>
+            <button
+              className="back"
+              onClick={() => {
+                setFilters({ ...f });
+                go("shop");
+              }}
+            >
+              <ArrowLeft size={17} /> Back to shop
+            </button>
+            {view === "saved" && (
+              <>
+                <h2>Saved items</h2>
+                {saved.length ? (
+                  cards(saved)
+                ) : (
+                  <p>Tap a heart to save products on this device.</p>
+                )}
+              </>
+            )}
+            {view === "detail" && p && (
+              <div className="detail">
+                <div>
+                  <div className="picture">
+                    <Photo key={gallery} p={p} index={gallery} />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {p.images.map((url, i) => (
+                      <button key={i} onClick={() => setGallery(i)}>
+                        <img width="60" src={url} alt={"View " + (i + 1)} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="stack">
+                  <small>{p.category.name}</small>
+                  <h2>{p.name}</h2>
+                  <b className="text-2xl">{money(p.price_cents)}</b>
+                  <p>{p.description}</p>
+                  <p>{p.stock ? p.stock + " in stock" : "Sold out"}</p>
+                  {!!p.stock && (
+                    <>
+                      <label>
+                        Quantity
+                        <input
+                          type="number"
+                          min="1"
+                          max={Math.min(999, p.stock)}
+                          value={qty}
+                          onChange={(e) => setQuantity(Number(e.target.value))}
+                        />
+                      </label>
+                      <button
+                        disabled={
+                          busy ||
+                          qty < 1 ||
+                          qty > p.stock ||
+                          !Number.isInteger(qty)
+                        }
+                        className="primary"
+                        onClick={() => add(p, qty)}
+                      >
+                        {email ? "Add to bag" : "Sign in to shop"}{" "}
+                        <ShoppingBag size={18} />
+                      </button>
+                    </>
+                  )}
+                  <button onClick={bag}>View bag</button>
+                </div>
+              </div>
+            )}
+            {view === "admin" && admin && <Admin />}
+            {view === "detail" && p && (
+              <Reviews key={p.id} id={p.id} logged={!!email} />
+            )}
+            <section className="stack narrow">
+              {view in authTitle && (
+                <form className="stack" onSubmit={auth}>
+                  <h2>{authTitle[view as keyof typeof authTitle]}</h2>
+                  {view === "register" && (
+                    <p>
+                      Portfolio demo. Use a fictional email and a unique test
+                      password. Data may be reset.
+                    </p>
+                  )}
+                  {view === "reset-password" ? (
+                    <label>
+                      Reset code
+                      <input name="token" required />
+                    </label>
+                  ) : (
+                    <label>
+                      Email
+                      <input name="email" type="email" required />
+                    </label>
+                  )}
+                  {view !== "forgot-password" && (
+                    <label>
+                      Password · 12–128 characters
+                      <input
+                        name={
+                          view === "reset-password"
+                            ? "new_password"
+                            : "password"
+                        }
+                        type="password"
+                        required
+                        minLength={12}
+                        maxLength={128}
+                      />
+                    </label>
+                  )}
+                  <button disabled={busy} className="primary">
+                    {authTitle[view as keyof typeof authTitle]}
+                  </button>
+                  {view === "login" && (
+                    <button type="button" onClick={() => go("forgot-password")}>
+                      Forgot password?
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => go(view === "login" ? "register" : "login")}
+                  >
+                    {view === "login"
+                      ? "Create an account"
+                      : "Return to sign in"}
+                  </button>
+                </form>
+              )}
+              {view === "account" && (
+                <>
+                  <h2>Your account</h2>
+                  {admin && (
+                    <button className="primary" onClick={() => go("admin")}>
+                      Store dashboard
+                    </button>
+                  )}
+                  {email}
+                  <button className="primary" onClick={() => history()}>
+                    Order history
+                  </button>
+                  <button
+                    onClick={() =>
+                      run(async () => {
+                        try {
+                          await api("auth/logout", "POST", {
+                            refresh_token: current()?.refresh_token,
+                          });
+                        } finally {
+                          reset();
+                          home();
+                        }
+                      })
+                    }
+                  >
+                    Sign out
+                  </button>
+                </>
+              )}
+              {view === "cart" && (
+                <>
+                  <h2>Shopping bag</h2>
+                  {cart.items.length ? (
+                    <>
+                      {lines(cart, true)}
+                      <button
+                        className="primary"
+                        disabled={busy || cart.items.some((i) => !i.available)}
+                        onClick={() => go("checkout")}
+                      >
+                        Checkout <ArrowRight />
+                      </button>
+                    </>
+                  ) : (
+                    <p>Your bag is empty.</p>
+                  )}
+                </>
+              )}
+              {view === "checkout" && (
+                <>
+                  <h2>Checkout</h2>
+                  {lines(cart)}
+                  <form
+                    className="stack"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const data = Object.fromEntries(
+                        new FormData(e.currentTarget),
+                      );
+                      run(async () => {
+                        setOrder(await api<Order>("checkout", "POST", data));
+                        setCart(empty);
+                        setWaiting(false);
+                        go("receipt");
+                      });
+                    }}
+                  >
+                    <label>
+                      Shipping address · use fictional details only
+                      <textarea
+                        required
+                        minLength={5}
+                        maxLength={1000}
+                        name="shipping_address"
+                      />
+                    </label>
+                    <p>
+                      Prices are checked again when you reserve. Complete test
+                      payment within 30 minutes.
+                    </p>
+                    <button disabled={busy} className="primary">
+                      Reserve and continue
+                    </button>
+                  </form>
+                </>
+              )}
+              {view === "orders" && (
+                <>
+                  <h2>Order history</h2>
+                  {!orders.length && "No orders here."}
+                  {orders.map((o) => (
+                    <button
+                      key={o.id}
+                      className="line"
+                      onClick={() => receipt(o.id)}
+                    >
+                      #{o.id} · {new Date(o.created_at).toLocaleDateString()}{" "}
+                      <b>{o.status}</b>
+                      {money(o.total_cents)}
+                    </button>
+                  ))}
+                  <div className="row">
+                    <button
+                      disabled={opage === 1}
+                      onClick={() => history(opage - 1)}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      disabled={orders.length < 20}
+                      onClick={() => history(opage + 1)}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </>
+              )}
+              {view === "receipt" && order && (
+                <>
+                  <h2>Order #{order.id}</h2>
+                  <b className="capitalize">{order.status}</b>
+                  {order.shipping_address}
+                  {lines(order)}
+                  {order.status === "delivered" &&
+                    order.items.map((i) => (
+                      <button
+                        key={i.product_id}
+                        onClick={() => show(i.product_id)}
+                      >
+                        Review {i.product_name}
+                      </button>
+                    ))}
+                  {order.status === "pending" &&
+                    (waiting ? (
+                      <p>Waiting for payment confirmation…</p>
+                    ) : (
+                      <Payment
+                        key={order.id}
+                        order={order}
+                        done={() => setWaiting(true)}
+                      />
+                    ))}
+                  <button onClick={() => receipt(order.id)}>
+                    Refresh status
+                  </button>
+                  <button onClick={() => history()}>Order history</button>
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </main>
+      <footer className="wrap row">
+        <b>ShopSphere</b>USD · Test store
+      </footer>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

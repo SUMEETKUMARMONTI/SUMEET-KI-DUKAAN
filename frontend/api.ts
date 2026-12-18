@@ -1,0 +1,94 @@
+export interface Pair {
+  access_token: string;
+  refresh_token: string;
+}
+export interface Product {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  price_cents: number;
+  stock: number;
+  category: { name: string };
+  images: string[];
+}
+export interface Line {
+  product_id: number;
+  product_name: string;
+  quantity: number;
+  unit_price_cents: number;
+  available?: boolean;
+}
+export interface Cart {
+  items: Line[];
+  total_cents: number;
+}
+export interface Order extends Cart {
+  id: number;
+  status: string;
+  created_at: string;
+  shipping_address: string;
+}
+export const money = (n: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
+    n / 100,
+  );
+let tokens: Pair | null = null;
+let generation = 0;
+export const session = (pair: Pair | null) => {
+  generation++;
+  refreshing = undefined;
+  tokens = pair;
+};
+export const current = () => tokens;
+let refreshing: Promise<void> | undefined;
+export async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  retry = true,
+): Promise<T> {
+  const sent = tokens;
+  const started = generation;
+  const res = await fetch("/api/v1/" + path, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(sent ? { Authorization: "Bearer " + sent.access_token } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401 && sent && retry && !path.startsWith("auth/")) {
+    if (tokens === sent) {
+      refreshing ??= api<Pair>(
+        "auth/refresh",
+        "POST",
+        { refresh_token: sent.refresh_token },
+        false,
+      )
+        .then((p) => {
+          if (tokens === sent) tokens = p;
+        })
+        .catch((e) => {
+          if (tokens === sent) {
+            session(null);
+            window.dispatchEvent(new Event("expired"));
+          }
+          throw e;
+        })
+        .finally(() => {
+          if (generation === started) refreshing = undefined;
+        });
+      await refreshing;
+    }
+    if (tokens && generation === started)
+      return api<T>(path, method, body, false);
+  }
+  if (sent && generation !== started)
+    throw Error("Session changed. Please try again.");
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => null);
+  if (!res.ok)
+    throw Error(data?.error?.message || "The shop is temporarily unavailable.");
+  return data;
+}
