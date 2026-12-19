@@ -26,6 +26,7 @@ class Entity(Base):
 class User(Entity):
     __tablename__ = "users"
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(80))
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16))
     __table_args__ = (CheckConstraint("role IN ('customer','admin')"),)
@@ -134,3 +135,15 @@ class Confirmation(Entity):
     __tablename__ = "confirmations"
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SavedAddress(Entity):
+    __tablename__ = "saved_addresses"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    shipping_address: Mapped[str] = mapped_column(String(1000))
+
+
+class Wish(Base):
+    __tablename__ = "wishes"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), primary_key=True)

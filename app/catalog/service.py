@@ -58,7 +58,8 @@ def remove_category(db: Session, cid: int) -> None:
             raise HTTPException(409, "Category is in use")
 
 
-def _view(p: Product, c: Category, urls: list[str]) -> ProductView:
+def product_view(p: Product, c: Category, urls: list[str]) -> ProductView:
+    """Combine a product with its prefetched category and gallery."""
     return ProductView.model_validate(
         {
             **{k: getattr(p, k) for k in ProductInput.model_fields if k != "images"},
@@ -81,7 +82,7 @@ def product_page(
     """Build product views with one image query per page."""
     urls = repo.images(db, [p.id for p, c in rows])
     return Page(
-        items=[_view(p, c, urls[p.id]) for p, c in rows],
+        items=[product_view(p, c, urls[p.id]) for p, c in rows],
         total=total,
         page=page,
         page_size=size,
@@ -98,7 +99,7 @@ def _product(db: Session, pid: int, admin: bool = False) -> Product:
 def detail(db: Session, pid: int) -> ProductView:
     """Hide archived products from storefront visitors."""
     p = _product(db, pid)
-    return _view(p, _category(db, p.category_id), repo.images(db, [pid])[pid])
+    return product_view(p, _category(db, p.category_id), repo.images(db, [pid])[pid])
 
 
 def save_product(
@@ -120,7 +121,7 @@ def save_product(
         repo.save(db, p)
         urls = [str(url) for url in body.images]
         repo.gallery(db, p.id, urls)
-        return _view(p, c, urls)
+        return product_view(p, c, urls)
 
 
 def archive(db: Session, pid: int) -> None:

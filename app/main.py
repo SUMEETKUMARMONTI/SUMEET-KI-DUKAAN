@@ -14,6 +14,7 @@ from app.admin.router import router as admin_router
 from app.auth.router import invite_router
 from app.auth.router import router as auth_router
 from app.catalog.router import router as catalog_router
+from app.customer.router import router as customer_router
 from app.db import get_session, settings
 from app.models import User
 from app.orders.router import router as orders_router
@@ -75,6 +76,7 @@ async def invalid_input(request: Request, exc: RequestValidationError) -> JSONRe
 
 
 router.include_router(auth_router)
+router.include_router(customer_router)
 router.include_router(catalog_router)
 router.include_router(orders_router)
 router.include_router(payments_router)

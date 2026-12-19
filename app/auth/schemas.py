@@ -57,3 +57,8 @@ class Pair(BaseModel):
     refresh_token: str
     token_type: str = "bearer"
     expires_in: int = 900
+
+
+class ChangePassword(Input):
+    current_password: SecretStr = Field(min_length=12, max_length=128)
+    new_password: NewPassword

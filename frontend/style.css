@@ -721,3 +721,30 @@ main {
 .join-links button:hover {
   text-decoration: underline;
 }
+
+.customer {
+  overflow-wrap: anywhere;
+  width: 100%;
+  min-width: 0;
+}
+.customer details {
+  border: 1px solid #dddcd7;
+  border-radius: 14px;
+  padding: 1rem;
+  background: white;
+}
+.customer summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.customer details > .stack {
+  padding-top: 1rem;
+}
+.customer input,
+.customer textarea {
+  width: 100%;
+  min-width: 0;
+}
+.customer [role="alert"] {
+  color: #a52020;
+}

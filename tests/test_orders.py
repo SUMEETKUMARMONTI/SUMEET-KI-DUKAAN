@@ -183,3 +183,71 @@ def test_fulfillment(shop: tuple[TestClient, Engine]) -> None:
         ("shipped", 409),
     ]:
         assert c.put(path, json={"status": status}).status_code == code
+
+
+def test_customer_panel(shop: tuple[TestClient, Engine]) -> None:
+    """Profile, feedback, addresses and persistent wishes are private."""
+    from app.models import Review
+
+    c, engine = shop
+    with Session(engine) as db:
+        db.add(Review(user_id=1, product_id=1, rating=5, body="Excellent"))
+        db.commit()
+    profile = "customer/profile"
+    path = "customer/addresses"
+    wish = "customer/wishlist"
+    assert c.put(profile, json={"display_name": "  "}).status_code == 422
+    assert (
+        c.put(profile, json={"display_name": "Riya", "role": "admin"}).status_code
+        == 422
+    )
+    assert c.put(profile, json={"display_name": "Riya"}).status_code == 204
+    assert c.post(path, json=address).status_code == 204
+    assert (
+        c.put(path + "/1", json={"shipping_address": "New Pune address"}).status_code
+        == 204
+    )
+    for _ in range(2):
+        assert c.put(wish + "/1").status_code == 204
+    assert c.put(wish + "/99").status_code == 404
+    assert [p["id"] for p in c.get(wish).json()] == [1]
+    panel = c.get("customer").json()
+    assert panel["display_name"] == "Riya"
+    assert panel["addresses"][0]["shipping_address"] == "New Pune address"
+    assert panel["reviews"][0]["product_name"] == "Title 1"
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="customer")
+    assert c.get("customer").json() == {
+        "display_name": "",
+        "addresses": [],
+        "reviews": [],
+    }
+    assert c.delete(path + "/1").status_code == 404
+    assert c.put(path + "/1", json=address).status_code == 404
+    assert c.get(wish).json() == []
+    app.dependency_overrides[get_current_user] = lambda: User(id=1, role="customer")
+    assert c.delete(wish + "/1").status_code == 204
+    assert c.get(wish).json() == []
+    assert c.delete(path + "/1").status_code == 204
+    assert c.get("customer").json()["addresses"] == []
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="admin")
+    assert c.get("customer").status_code == 403
+
+
+def test_customer_cancel(shop: tuple[TestClient, Engine]) -> None:
+    """Only the owner can release pending stock and only once."""
+    c, engine = shop
+    for _ in range(2):
+        c.post("cart/items", json={"product_id": 1, "quantity": 1})
+        c.post("checkout", json=address)
+    with Session(engine) as db:
+        db.get(Order, 2).status = "paid"
+        db.commit()
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="customer")
+    path = "orders/1/cancel"
+    assert c.post(path).status_code == 404
+    app.dependency_overrides[get_current_user] = lambda: User(id=1, role="customer")
+    assert c.post(path).json()["status"] == "cancelled"
+    assert c.post(path).status_code == 409
+    assert c.post("orders/2/cancel").status_code == 409
+    with Session(engine) as db:
+        assert db.get(Product, 1).stock == 4

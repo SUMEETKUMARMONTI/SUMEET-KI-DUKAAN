@@ -18,7 +18,15 @@ from app.db import settings
 from app.models import AuthGrant, User
 
 from . import repository as repo
-from .schemas import AdminSignup, Credentials, Pair, Profile, Reset, Signup
+from .schemas import (
+    AdminSignup,
+    ChangePassword,
+    Credentials,
+    Pair,
+    Profile,
+    Reset,
+    Signup,
+)
 
 legacy_hasher = PasswordHasher()
 _hash_slots = BoundedSemaphore(1 if settings.shop_hosted else 4)
@@ -204,4 +212,18 @@ def reset(db: Session, body: Reset) -> None:
     user, _ = authenticate(db, body.token, "reset")
     user.password_hash = _hash(body.new_password.get_secret_value())
     repo.revoke(db, user.id)
+    db.commit()
+
+
+def change_password(db: Session, uid: int, body: ChangePassword) -> None:
+    """Recheck the current credential and revoke all sessions and recovery links."""
+    user = repo.owner(db, uid, True)
+    current = body.current_password.get_secret_value()
+    new = body.new_password.get_secret_value()
+    if not user or not _matches(user.password_hash, current):
+        raise HTTPException(403, "Current password is incorrect")
+    if current == new:
+        raise HTTPException(422, "Choose a different password")
+    user.password_hash = _hash(new)
+    repo.revoke(db, uid)
     db.commit()

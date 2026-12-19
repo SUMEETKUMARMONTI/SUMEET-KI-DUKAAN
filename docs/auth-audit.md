@@ -49,3 +49,17 @@ The route matrix exercises 401 without credentials and 403 for the wrong role, p
 - [test_login_roles](../tests/test_auth.py) checks both wrong-role requests leave zero grants, both correct sessions work and admin throttling is enforced.
 - [Browser checks](../frontend/signup.browser.mjs) cover wrong-role forms, cleared passwords on page switch, recovery navigation and correct destinations.
 - [API client tests](../frontend/api.test.mjs) check the request fields. [Hosted tests](../tests/test_hosted.py) cover direct links.
+
+### Step 7 · Customer panel (feature branch only)
+
+This branch starts from Step 5. Signup OTP remains on a separate branch. Use separate Compose projects for these branches because their migrations have different heads. Reconcile the heads before combining them.
+
+| Customer feature | Status | Implementation | Test |
+| --- | --- | --- | --- |
+| Display name, read-only email, saved addresses | Done | [Customer.tsx](../frontend/Customer.tsx), [customer service](../app/customer/service.py) | [test_customer_panel](../tests/test_orders.py), [checkout browser test](../frontend/signup.browser.mjs) |
+| Password change and device revocation | Done | [auth service](../app/auth/service.py) | [test_change_password](../tests/test_auth.py) |
+| Order history and pending cancellation | Done | [orders](../app/orders/service.py), [receipt](../frontend/main.tsx) | [test_checkout and test_customer_cancel](../tests/test_orders.py), [browser test](../frontend/signup.browser.mjs) |
+| Personal wishlist | Done | [repository](../app/customer/repository.py), [cards](../frontend/main.tsx) | [test_customer_panel](../tests/test_orders.py), [browser persistence](../frontend/signup.browser.mjs) |
+| Verified reviews and personal review history | Done | [Reviews.tsx](../frontend/Reviews.tsx), [Customer.tsx](../frontend/Customer.tsx) | [test_reviews](../tests/test_admin.py), [test_customer_panel](../tests/test_orders.py) |
+
+Use the README setup commands with the Compose project name customer7. Sign up, open Account, save a display name and fictional address, then save a product with the heart button. Sign out and back in, open Wishlist and check out using the saved address. Cancel before paying and check Order history. Changing the password ends every active session.

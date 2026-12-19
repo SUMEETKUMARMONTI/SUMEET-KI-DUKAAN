@@ -345,3 +345,40 @@ def test_login_roles(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Non
         assert client.get(root + "me", headers=_headers(pair)).json()["role"] == role
     monkeypatch.setattr(router.cache, "eval", Mock(return_value=11))
     assert client.post(admin_path, json=admin).status_code == 429
+
+
+def test_change_password(client: TestClient) -> None:
+    """Require the old password, validate the new one and revoke every device."""
+    first, second = _login(client), _login(client)
+    h = _headers(first)
+    path = "/api/v1/customer/password"
+    data = {
+        "current_password": account["password"],
+        "new_password": "replacement-password-1",
+    }
+    assert (
+        client.put(
+            path, json={**data, "current_password": "wrong-password"}, headers=h
+        ).status_code
+        == 403
+    )
+    assert (
+        client.put(path, json={**data, "new_password": "short"}, headers=h).status_code
+        == 422
+    )
+    assert client.put(path, json=data, headers=h).status_code == 204
+    for pair in (first, second):
+        assert client.get(root + "me", headers=_headers(pair)).status_code == 401
+        assert (
+            client.post(
+                root + "refresh", json={"refresh_token": pair["refresh_token"]}
+            ).status_code
+            == 401
+        )
+    assert client.post(root + "login", json=account).status_code == 401
+    assert (
+        client.post(
+            root + "login", json={**account, "password": data["new_password"]}
+        ).status_code
+        == 200
+    )

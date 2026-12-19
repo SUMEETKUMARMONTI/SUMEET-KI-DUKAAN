@@ -66,6 +66,20 @@ try {
       await btn("Account").click();
       await btn("Order history").waitFor();
     }
+    if (!admin) {
+      await field("display_name").fill("Riya");
+      await btn("Save profile").click();
+      await page.getByText("Profile saved").waitFor();
+      await page.getByText("Saved addresses (0)").click();
+      await page.locator("textarea").fill("12 Market Street, Pune");
+      await btn("Add address").click();
+      await page.getByText("Address saved").waitFor();
+      await btn("Back to shop").click();
+      await page.locator(".heart").first().click();
+      await page.getByText("Saved to wishlist").waitFor();
+      await btn("Account").click();
+      await btn("Wishlist (1)").waitFor();
+    }
     console.log(path + " passed");
     if (admin) await btn("Account").click();
     await btn("Sign out").click();
@@ -101,6 +115,36 @@ try {
     else {
       await btn("Account").click();
       await btn("Order history").waitFor();
+    }
+    if (!admin) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await field("display_name").inputValue(), "Riya");
+      await btn("Wishlist (1)").click();
+      await page.locator('button[aria-label^="Add "]:enabled').first().click();
+      await page.getByText("Added to your bag").waitFor();
+      await btn("Shopping bag").click();
+      await btn("Checkout").click();
+      await page.getByLabel("Saved addresses").selectOption({ index: 1 });
+      assert.equal(
+        await page.locator("textarea").inputValue(),
+        "12 Market Street, Pune",
+      );
+      await btn("Reserve and continue").click();
+      page.once("dialog", (dialog) => dialog.accept());
+      await btn("Cancel order").click();
+      await page.getByText("cancelled", { exact: true }).waitFor();
+      await btn("Order history").click();
+      await page.getByText("cancelled", { exact: true }).waitFor();
+      await btn("Account").click();
+      await page.getByText("Change password", { exact: true }).click();
+      const replacement = randomUUID();
+      await field("current_password").fill(password);
+      await field("new_password").fill(replacement);
+      await field("confirmation").fill(replacement);
+      await btn("Update password").click();
+      await btn("Sign in").waitFor();
+      assert.equal(page.url(), origin + "/login");
+      console.log("Customer panel passed");
     }
     console.log(correctPath + " passed");
     await page.close();

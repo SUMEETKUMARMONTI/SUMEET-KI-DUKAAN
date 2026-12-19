@@ -131,14 +131,18 @@ def detail(db: Session, uid: int | None, oid: int) -> Receipt:
     return _receipt(db, order)
 
 
-def transition(db: Session, oid: int, status: str) -> Receipt:
+def transition(
+    db: Session, oid: int, status: str, *, customer_id: int | None = None
+) -> Receipt:
     """Restrict fulfillment to paid orders and restore cancelled stock once."""
     with _transaction(db):
         order = repo.order(db, oid, None)
-        if not order:
+        if not order or (customer_id is not None and order.user_id != customer_id):
             raise HTTPException(404, "Order not found")
         allowed = {"pending": "cancelled", "paid": "shipped", "shipped": "delivered"}
-        if allowed.get(order.status) != status:
+        if allowed.get(order.status) != status or (
+            customer_id is not None and status != "cancelled"
+        ):
             raise HTTPException(409, "Invalid order transition")
         if status == "cancelled":
             if order.payment_intent_id:

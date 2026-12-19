@@ -36,6 +36,7 @@ import {
   signIn,
   type LoginPage,
 } from "./api";
+import Customer, { type Panel } from "./Customer";
 import Payment from "./Payment";
 import Admin from "./Admin";
 import Reviews from "./Reviews";
@@ -119,6 +120,7 @@ function App() {
     [error, setError] = useState(""),
     [toast, setToast] = useState(""),
     [waiting, setWaiting] = useState(false);
+  const [panel, setPanel] = useState<Panel>();
   const [saved, setSaved] = useState<Product[]>(() =>
     JSON.parse(localStorage.getItem("favorites-inr") || "[]"),
   );
@@ -178,6 +180,8 @@ function App() {
   const reset = () => {
     session(null);
     setCart(empty);
+    setPanel(undefined);
+    setSaved(JSON.parse(localStorage.getItem("favorites-inr") || "[]"));
     setEmail("");
     setAdmin(false);
     setOrders([]);
@@ -348,6 +352,14 @@ function App() {
       try {
         session(await signIn(portal, credentials));
         const { profile, cart } = await loadAccount();
+        if (profile.role === "customer") {
+          const [data, wishes] = await Promise.all([
+            api<Panel>("customer"),
+            api<Product[]>("customer/wishlist"),
+          ]);
+          setPanel(data);
+          setSaved(wishes);
+        }
         setAdmin(profile.role === "admin");
         setEmail(profile.email);
         setCart(cart ?? empty);
@@ -362,6 +374,14 @@ function App() {
     });
   };
   const toggle = (item: Product) => {
+    if (email && !admin) {
+      return run(async () => {
+        const exists = saved.some((s) => s.id === item.id);
+        await api("customer/wishlist/" + item.id, exists ? "DELETE" : "PUT");
+        setSaved(await api<Product[]>("customer/wishlist"));
+        setToast(exists ? "Removed from wishlist" : "Saved to wishlist");
+      });
+    }
     const next = saved.some((s) => s.id === item.id)
       ? saved.filter((s) => s.id !== item.id)
       : [...saved, item];
@@ -495,7 +515,16 @@ function App() {
             </button>
             <button
               aria-label="Account"
-              onClick={() => (email ? go("account") : login("shop"))}
+              onClick={() =>
+                email
+                  ? admin
+                    ? go("account")
+                    : run(async () => {
+                        setPanel(await api<Panel>("customer"));
+                        go("account");
+                      })
+                  : login("shop")
+              }
             >
               <UserRound />
               <span>{email ? "Account" : "Sign in"}</span>
@@ -727,7 +756,7 @@ function App() {
                 {saved.length ? (
                   cards(saved)
                 ) : (
-                  <p>Tap a heart to save products on this device.</p>
+                  <p>Tap a heart to save products.</p>
                 )}
               </>
             )}
@@ -1007,6 +1036,23 @@ function App() {
                     </button>
                   )}
                   {email}
+                  {!admin && panel && (
+                    <>
+                      <button onClick={() => go("saved")}>
+                        Wishlist ({saved.length})
+                      </button>
+                      <Customer
+                        panel={panel}
+                        update={setPanel}
+                        show={show}
+                        signedOut={() => {
+                          reset();
+                          login("shop");
+                          setToast("Password changed. Sign in again.");
+                        }}
+                      />
+                    </>
+                  )}
                   {!admin && (
                     <button className="primary" onClick={() => history()}>
                       Order history
@@ -1068,6 +1114,29 @@ function App() {
                       });
                     }}
                   >
+                    {!!panel?.addresses.length && (
+                      <label>
+                        Saved addresses
+                        <select
+                          defaultValue=""
+                          onChange={(e) => {
+                            const field =
+                              e.currentTarget.form?.elements.namedItem(
+                                "shipping_address",
+                              );
+                            if (field instanceof HTMLTextAreaElement)
+                              field.value = e.currentTarget.value;
+                          }}
+                        >
+                          <option value="">Enter another address</option>
+                          {panel.addresses.map((a) => (
+                            <option key={a.id} value={a.shipping_address}>
+                              {a.shipping_address}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <label>
                       Shipping address · use fictional details only
                       <textarea
@@ -1143,6 +1212,30 @@ function App() {
                         done={() => setWaiting(true)}
                       />
                     ))}
+                  {order.status === "pending" && !waiting && (
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Cancel this pending order and release its stock?",
+                          )
+                        )
+                          void run(async () => {
+                            setOrder(
+                              await api<Order>(
+                                "orders/" + order.id + "/cancel",
+                                "POST",
+                              ),
+                            );
+                            setToast("Order cancelled");
+                            setFilters({ ...f });
+                          });
+                      }}
+                    >
+                      Cancel order
+                    </button>
+                  )}
                   <button onClick={() => receipt(order.id)}>
                     Refresh status
                   </button>

@@ -79,3 +79,9 @@ def all_orders(
 def update(db: DB, oid: Id, body: Transition) -> Receipt:
     """Cancel pending orders or advance paid fulfillment."""
     return service.transition(db, oid, body.status)
+
+
+@router.post("/orders/{oid}/cancel")
+def cancel(db: DB, user: Buyer, oid: Id) -> Receipt:
+    """Release the signed-in customer's pending reservation."""
+    return service.transition(db, oid, "cancelled", customer_id=user.id)
