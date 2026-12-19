@@ -1,7 +1,8 @@
 import logging
+from collections.abc import Callable
 from email.message import EmailMessage
 from ipaddress import ip_address
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -66,7 +67,7 @@ def signup(body: AdminSignup, db: DB) -> Profile:
     return service.register_admin(db, body)
 
 
-def current_user(
+def get_current_user(
     db: DB,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
@@ -80,15 +81,23 @@ def current_user(
     return service.authenticate(db, credentials.credentials, "access")[0]
 
 
-def require_admin(user: Annotated[User, Depends(current_user)]) -> User:
-    """Check the database role on every admin request."""
-    if user.role != "admin":
-        raise HTTPException(403, "Administrator required")
-    return user
+def require_role(role: Literal["admin", "customer"]) -> Callable[[User], User]:
+    """Resolve the current database role on each request, without role inheritance."""
+
+    def check_role(user: Annotated[User, Depends(get_current_user)]) -> User:
+        if user.role != role:
+            raise HTTPException(403, f"{role.capitalize()} role required")
+        return user
+
+    return check_role
+
+
+require_admin = require_role("admin")
+require_customer = require_role("customer")
 
 
 @router.get("/me", response_model=Profile)
-def me(user: Annotated[User, Depends(current_user)]) -> User:
+def me(user: Annotated[User, Depends(get_current_user)]) -> User:
     """Return the signed-in account."""
     return user
 

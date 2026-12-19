@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.auth.router import current_user, require_admin
+from app.auth.router import require_admin, require_customer
 from app.catalog.schemas import Id
 from app.db import get_session
 from app.models import User
@@ -13,7 +13,7 @@ from .schemas import AddItem, Basket, Checkout, Quantity, Receipt, Summary, Tran
 
 router = APIRouter(tags=["Cart and orders"])
 DB = Annotated[Session, Depends(get_session)]
-Buyer = Annotated[User, Depends(current_user)]
+Buyer = Annotated[User, Depends(require_customer)]
 Page = Annotated[int, Query(ge=1, le=1000000)]
 Size = Annotated[int, Query(ge=1, le=100)]
 admin = [Depends(require_admin)]

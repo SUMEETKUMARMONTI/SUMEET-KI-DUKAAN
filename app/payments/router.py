@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.auth.router import current_user
+from app.auth.router import require_customer
 from app.catalog.schemas import Id
 from app.db import get_session, settings
 from app.models import User
@@ -18,7 +18,10 @@ DB = Annotated[Session, Depends(get_session)]
 
 @router.post("/orders/{oid}/intent")
 def intent(
-    oid: Id, user: Annotated[User, Depends(current_user)], db: DB, response: Response
+    oid: Id,
+    user: Annotated[User, Depends(require_customer)],
+    db: DB,
+    response: Response,
 ) -> dict[str, str]:
     """Return Stripe test credentials for this checkout only."""
     response.headers["Cache-Control"] = "no-store"

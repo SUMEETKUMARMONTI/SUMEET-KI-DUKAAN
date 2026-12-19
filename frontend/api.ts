@@ -33,6 +33,14 @@ export interface Order extends Cart {
   created_at: string;
   shipping_address: string;
 }
+export async function loadAccount() {
+  const profile = await api<{ role: "customer" | "admin"; email: string }>(
+    "auth/me",
+  );
+  const cart = profile.role === "customer" ? await api<Cart>("cart") : null;
+  return { profile, cart };
+}
+
 export const money = (n: number, currency = "INR") =>
   new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     style: "currency",

@@ -11,7 +11,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.auth.router import current_user
+from app.auth.router import get_current_user
 from app.main import app
 from app.models import CartItem, Order, Product, User
 from app.orders import repository, service
@@ -56,7 +56,7 @@ def test_checkout(shop: tuple[TestClient, Engine]) -> None:
     assert c.get("orders/1").json()["items"][0]["unit_price_cents"] == 300
     assert len(c.get("orders").json()) == 1
     assert c.get("admin/orders").status_code == 403
-    app.dependency_overrides[current_user] = lambda: User(id=2, role="customer")
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="customer")
     assert c.get("orders").json() == []
     assert c.get("orders/1").status_code == 404
     assert (
@@ -69,7 +69,7 @@ def test_status(shop: tuple[TestClient, Engine]) -> None:
     c, engine = shop
     c.post("cart/items", json={"product_id": 2, "quantity": 1})
     c.post("checkout", json=address)
-    app.dependency_overrides[current_user] = lambda: User(id=2, role="admin")
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="admin")
     path = "admin/orders/1/status"
     assert c.put(path, json={"status": "paid"}).status_code == 422
     assert c.put(path, json={"status": "shipped"}).status_code == 409
@@ -173,7 +173,7 @@ def test_fulfillment(shop: tuple[TestClient, Engine]) -> None:
     with Session(engine) as db:
         db.get(Order, 1).status = "paid"
         db.commit()
-    app.dependency_overrides[current_user] = lambda: User(id=2, role="admin")
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="admin")
     assert c.get("admin/orders").json()[0]["status"] == "paid"
     path = "admin/orders/1/status"
     for status, code in [

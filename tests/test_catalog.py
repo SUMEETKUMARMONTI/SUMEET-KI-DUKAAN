@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
-from app.auth.router import current_user
+from app.auth.router import get_current_user
 from app.main import app, get_session
 from app.models import Base, User
 from app.seed import seed
@@ -95,9 +95,9 @@ def test_admin(client: TestClient) -> None:
     """Enforce roles, image order, uniqueness and archival."""
     category = {"name": "Books", "slug": "books"}
     assert client.post(categories, json=category).status_code == 401
-    app.dependency_overrides[current_user] = lambda: User(role="customer")
+    app.dependency_overrides[get_current_user] = lambda: User(role="customer")
     assert client.delete(products + "/1").status_code == 403
-    app.dependency_overrides[current_user] = lambda: User(role="admin")
+    app.dependency_overrides[get_current_user] = lambda: User(role="admin")
     cid = client.post(categories, json=category).json()["id"]
     path = f"{categories}/{cid}"
     assert client.put(path, json={**category, "name": "Reading"}).status_code == 200

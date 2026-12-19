@@ -8,9 +8,11 @@ type Listing = {
 export default function Reviews({
   id,
   logged,
+  admin,
 }: {
   id: number;
   logged: boolean;
+  admin: boolean;
 }) {
   const path = "products/" + id + "/reviews";
   const [page, setPage] = useState(1),
@@ -89,7 +91,7 @@ export default function Reviews({
       {error && <p role="alert">{error}</p>}
       {posted ? (
         <p role="status">Review published.</p>
-      ) : logged ? (
+      ) : admin ? null : logged ? (
         <form className="stack" onSubmit={submit}>
           <p>Received this item? You can review it once after delivery.</p>
           <label>

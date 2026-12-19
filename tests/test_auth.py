@@ -249,3 +249,60 @@ def test_legacy_password(client: TestClient, size: int) -> None:
     else:
         for db in app.dependency_overrides[get_session]():
             assert db.scalars(select(User.password_hash)).one() == original
+
+
+def test_route_roles(client: TestClient) -> None:
+    """Exercise both role boundaries with a real session, including live role changes."""
+    customer = [
+        ("GET", "cart"),
+        ("POST", "cart/items"),
+        ("PUT", "cart/items/1"),
+        ("DELETE", "cart/items/1"),
+        ("POST", "checkout"),
+        ("GET", "orders"),
+        ("GET", "orders/1"),
+        ("POST", "payments/orders/1/intent"),
+        ("POST", "products/1/reviews"),
+    ]
+    admin = [
+        ("GET", "auth/admin"),
+        ("GET", "admin/dashboard"),
+        ("GET", "admin/products"),
+        ("GET", "admin/orders"),
+        ("GET", "admin/orders/1"),
+        ("PUT", "admin/orders/1/status"),
+        ("POST", "categories"),
+        ("PUT", "categories/1"),
+        ("DELETE", "categories/1"),
+        ("POST", "products"),
+        ("PUT", "products/1"),
+        ("DELETE", "products/1"),
+    ]
+    prefix = "/api/v1/"
+    for method, path in customer + admin:
+        r = client.request(method, prefix + path)
+        assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer", path
+
+    headers = _headers(_login(client))
+    assert client.get(prefix + "cart", headers=headers).status_code == 200
+    for method, path in admin:
+        assert (
+            client.request(method, prefix + path, headers=headers).status_code == 403
+        ), path
+
+    for db in app.dependency_overrides[get_session]():
+        db.execute(update(User).values(role="admin"))
+        db.commit()
+    assert client.get(root + "me", headers=headers).json()["role"] == "admin"
+    assert client.get(prefix + "admin/dashboard", headers=headers).status_code == 200
+    for method, path in customer:
+        assert (
+            client.request(method, prefix + path, headers=headers).status_code == 403
+        ), path
+
+    for db in app.dependency_overrides[get_session]():
+        db.execute(update(User).values(role="customer"))
+        db.commit()
+    assert client.get(prefix + "admin/dashboard", headers=headers).status_code == 403
+    assert client.get(prefix + "orders", headers=headers).status_code == 200
+    assert client.get(prefix + "products").status_code == 200

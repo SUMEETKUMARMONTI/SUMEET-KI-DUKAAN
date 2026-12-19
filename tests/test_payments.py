@@ -13,7 +13,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app import jobs, mail
-from app.auth.router import current_user
+from app.auth.router import get_current_user
 from app.db import settings
 from app.main import app
 from app.models import Confirmation, Order, Product, User
@@ -88,7 +88,7 @@ def test_intent(
     assert request.call_args.kwargs["headers"]["Idempotency-Key"]
     assert c.post(path).status_code == 200
     assert request.call_args.args[0] == "GET"
-    app.dependency_overrides[current_user] = lambda: User(id=2, role="customer")
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="customer")
     assert c.post(path).status_code == 404
 
 

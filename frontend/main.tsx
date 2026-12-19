@@ -27,6 +27,7 @@ import {
   type Product,
   type Cart,
   type Order,
+  loadAccount,
   validNewPassword,
   type Pair,
 } from "./api";
@@ -296,11 +297,11 @@ function App() {
       }
       if (view === "register") await api("auth/register", "POST", data);
       session(await api<Pair>("auth/login", "POST", data));
-      const profile = await api<{ role: string; email: string }>("auth/me");
+      const { profile, cart } = await loadAccount();
       setAdmin(profile.role === "admin");
       setEmail(profile.email);
-      setCart(await api<Cart>("cart"));
-      go(after.current);
+      setCart(cart ?? empty);
+      go(profile.role === "admin" ? "admin" : after.current);
       setToast("Signed in");
     });
   };
@@ -333,14 +334,16 @@ function App() {
               {money(item.price_cents)}
             </button>
             {item.stock ? (
-              <button
-                className="circle"
-                disabled={busy}
-                aria-label={"Add " + item.name}
-                onClick={() => add(item, 1)}
-              >
-                <Plus size={19} />
-              </button>
+              !admin && (
+                <button
+                  className="circle"
+                  disabled={busy}
+                  aria-label={"Add " + item.name}
+                  onClick={() => add(item, 1)}
+                >
+                  <Plus size={19} />
+                </button>
+              )
             ) : (
               <small>Sold out</small>
             )}
@@ -439,10 +442,12 @@ function App() {
               <UserRound />
               <span>{email ? "Account" : "Sign in"}</span>
             </button>
-            <button aria-label="Shopping bag" onClick={bag}>
-              <ShoppingBag />
-              <b>{cart.items.reduce((n, i) => n + i.quantity, 0)}</b>
-            </button>
+            {!admin && (
+              <button aria-label="Shopping bag" onClick={bag}>
+                <ShoppingBag />
+                <b>{cart.items.reduce((n, i) => n + i.quantity, 0)}</b>
+              </button>
+            )}
           </nav>
         </div>
       </header>
@@ -688,7 +693,7 @@ function App() {
                   <b className="text-2xl">{money(p.price_cents)}</b>
                   <p>{p.description}</p>
                   <p>{p.stock ? p.stock + " in stock" : "Sold out"}</p>
-                  {!!p.stock && (
+                  {!admin && !!p.stock && (
                     <>
                       <label>
                         Quantity
@@ -715,13 +720,13 @@ function App() {
                       </button>
                     </>
                   )}
-                  <button onClick={bag}>View bag</button>
+                  {!admin && <button onClick={bag}>View bag</button>}
                 </div>
               </div>
             )}
             {view === "admin" && admin && <Admin />}
             {view === "detail" && p && (
-              <Reviews key={p.id} id={p.id} logged={!!email} />
+              <Reviews key={p.id} id={p.id} logged={!!email} admin={admin} />
             )}
             <section className="stack narrow">
               {view in authTitle && (
@@ -789,9 +794,11 @@ function App() {
                     </button>
                   )}
                   {email}
-                  <button className="primary" onClick={() => history()}>
-                    Order history
-                  </button>
+                  {!admin && (
+                    <button className="primary" onClick={() => history()}>
+                      Order history
+                    </button>
+                  )}
                   <button
                     onClick={() =>
                       run(async () => {

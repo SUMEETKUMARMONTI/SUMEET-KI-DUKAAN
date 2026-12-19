@@ -19,3 +19,16 @@ Baseline [2cacd08](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/tree/2ca
 ### Step 1
 
 [Password validation](../app/auth/schemas.py), [hashing and verification](../app/auth/service.py) and [frontend validation](../frontend/api.ts) enforce a 12-character minimum and 72 UTF-8 byte maximum on new passwords. Existing Argon2id passwords remain usable. See [test_auth.py](../tests/test_auth.py) for test_bcrypt_policy, test_legacy_password, test_reset and test_invite, and [api.test.mjs](../frontend/api.test.mjs) for the browser policy test.
+
+### Step 3 · Role dependencies
+
+[Authentication dependencies](../app/auth/router.py) now expose `get_current_user`, `require_role("admin")` and `require_role("customer")`. Authentication reads the current database role on each request. The roles are separate. Admins manage orders through admin endpoints and need a separate customer account to buy or review.
+
+| Scope | Routes | Evidence |
+| --- | --- | --- |
+| Shared | Signed-in profile through /auth/me | [test_roles and test_route_roles](../tests/test_auth.py) |
+| Customers | [Cart, checkout and personal orders](../app/orders/router.py), [payment intent](../app/payments/router.py), [review submission](../app/reviews/router.py) | [test_route_roles](../tests/test_auth.py), [test_checkout](../tests/test_orders.py), [test_intent](../tests/test_payments.py), [test_reviews](../tests/test_admin.py) |
+| Admins | [Dashboard and inventory](../app/admin/router.py), [catalog writes](../app/catalog/router.py), [order management](../app/orders/router.py) and /auth/admin | [test_route_roles](../tests/test_auth.py), [test_access](../tests/test_admin.py), [test_admin](../tests/test_catalog.py), [test_fulfillment](../tests/test_orders.py) |
+| Frontend | [Account loading](../frontend/api.ts) skips the cart for admins. [Storefront](../frontend/main.tsx) opens the dashboard for admins. | [only customer sessions fetch a personal cart](../frontend/api.test.mjs) |
+
+The route matrix exercises 401 without credentials and 403 for the wrong role, plus promotion and demotion with the same JWT. The public catalog and review listing stay readable. Stripe webhooks retain their own signature checks. Dedicated role-specific sign-in pages are tracked separately in Step 5.

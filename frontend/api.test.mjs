@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { api, money, session, current, validNewPassword } from "./api.ts";
+import {
+  loadAccount,
+  api,
+  money,
+  session,
+  current,
+  validNewPassword,
+} from "./api.ts";
 test("new passwords count Unicode characters and UTF-8 bytes", () => {
   assert.equal(validNewPassword("a".repeat(11)), false);
   assert.equal(validNewPassword("a".repeat(12)), true);
@@ -73,4 +80,23 @@ test("a late unauthorized write never retries under another account", async (t) 
   } finally {
     session(null);
   }
+});
+
+test("only customer sessions fetch a personal cart", async (t) => {
+  let role = "admin";
+  const calls = [];
+  const cart = { items: [], total_cents: 0 };
+  t.mock.method(globalThis, "fetch", async (url) => {
+    calls.push(url);
+    return Response.json(
+      url.endsWith("/auth/me") ? { role, email: "test@example.com" } : cart,
+    );
+  });
+  session(pair);
+  assert.equal((await loadAccount()).cart, null);
+  assert.deepEqual(calls, ["/api/v1/auth/me"]);
+  role = "customer";
+  assert.deepEqual((await loadAccount()).cart, cart);
+  assert.deepEqual(calls.slice(1), ["/api/v1/auth/me", "/api/v1/cart"]);
+  session(null);
 });

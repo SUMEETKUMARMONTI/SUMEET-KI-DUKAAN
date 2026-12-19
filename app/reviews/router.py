@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.auth.router import current_user
+from app.auth.router import require_customer
 from app.catalog.schemas import Id
 from app.db import get_session
 from app.models import User
@@ -25,7 +25,7 @@ def listing(
 
 @router.post("", status_code=201)
 def publish(
-    db: DB, pid: Id, user: Annotated[User, Depends(current_user)], body: Submission
+    db: DB, pid: Id, user: Annotated[User, Depends(require_customer)], body: Submission
 ) -> PublicReview:
     """Review an item after delivery."""
     return service.publish(db, user.id, pid, body)

@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from app.auth.router import current_user
+from app.auth.router import get_current_user
 from app.main import app
 from app.models import Order, Product, User
 
@@ -12,7 +12,7 @@ from .test_orders import address
 
 
 def _admin() -> None:
-    app.dependency_overrides[current_user] = lambda: User(id=2, role="admin")
+    app.dependency_overrides[get_current_user] = lambda: User(id=2, role="admin")
 
 
 def test_access(shop: tuple[TestClient, Engine]) -> None:
@@ -105,7 +105,7 @@ def test_reviews(shop: tuple[TestClient, Engine]) -> None:
     assert c.post(path, json=body).status_code == 409
     _admin()
     assert c.post(path, json=body).status_code == 403
-    app.dependency_overrides.pop(current_user)
+    app.dependency_overrides.pop(get_current_user)
     assert c.post(path, json=body).status_code == 401
     data = c.get(path).json()
     assert data["total"] == 1 and data["average"] == 4

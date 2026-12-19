@@ -42,6 +42,12 @@ Use [Swagger](http://localhost:8000/docs) under /api/v1/auth. Use disposable loc
 5. POST /forgot-password with just the email field. Copy the code from your configured inbox or local development console into POST /reset-password with fields token and new_password. Log in again with the new password.
 6. To check Redis, send 11 POST /forgot-password requests within a minute for an unregistered email. Expect 429 once the per-IP, per-route quota of 10 writes is exceeded. Redis outages return 503 for writes.
 
+### Step 3 · Role checks
+
+In Swagger, GET /api/v1/auth/me should work for either account. GET /api/v1/cart requires a customer. GET /api/v1/admin/dashboard requires an admin. Expect 401 without a bearer token and 403 with the other role. Use separate accounts for testing. Admin sign-in opens the dashboard directly.
+
+Run `docker compose exec api python -m pytest tests/test_auth.py -k roles -q` and `npm --prefix frontend test`. See the [route matrix](auth-audit.md#step-3--role-dependencies).
+
 ### Session design
 
 Access lasts up to 15 minutes. Refresh rotation keeps the original seven-day deadline. A database lookup enables immediate revocation and role changes. PostgreSQL locks the account before changing grants. Replaying a signed spent refresh token invalidates that session, so clients should serialize refresh requests. Only token digests are stored. Reset codes expire after 15 minutes. Resetting invalidates all devices.

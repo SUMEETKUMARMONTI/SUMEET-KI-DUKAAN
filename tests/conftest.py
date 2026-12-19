@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from app.auth.router import current_user
+from app.auth.router import get_current_user
 from app.main import app, get_session
 from app.models import Base, User
 
@@ -47,7 +47,7 @@ def shop(tmp_path: Path) -> Iterator[tuple[TestClient, Engine]]:
             yield db
 
     app.dependency_overrides[get_session] = session
-    app.dependency_overrides[current_user] = lambda: User(id=1, role="customer")
+    app.dependency_overrides[get_current_user] = lambda: User(id=1, role="customer")
     try:
         with TestClient(app, base_url="http://testserver/api/v1/") as client:
             yield client, engine
