@@ -39,7 +39,7 @@ No payment keys are needed for browsing. See the [Stripe walkthrough](docs/guide
 
 Public registration always creates a customer. A private `ADMIN_SECRET_KEY` prevents anyone without an invitation from registering as an admin. Generate a separate key with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and save it in the ignored root `.env`. Never put it in Vite settings, source control or a URL. Render generates its own key.
 
-After restarting the API, use [Swagger](http://localhost:8000/docs) to POST `/api/v1/admin/signup` with a new `email`, a 12–128 character `password` and the key as `invite_code`. Successful signup returns 201. The shared code is reusable until rotated. Rotate it after onboarding. Existing customers cannot be promoted through signup.
+After restarting the API, use [Swagger](http://localhost:8000/docs) to POST `/api/v1/admin/signup` with a new `email`, a `password` of at least 12 characters and at most 72 UTF-8 bytes and the key as `invite_code`. Successful signup returns 201. The shared code is reusable until rotated. Rotate it after onboarding. Existing customers cannot be promoted through signup.
 
 The API uses `secrets.compare_digest`, logs rejected comparisons without credentials and limits signup to 10 requests per IP per minute via Redis. A blank key disables signup in development. `ENVIRONMENT=production` or `SHOP_HOSTED=true` requires at least 16 non-padding characters at startup.
 
@@ -56,11 +56,13 @@ Mailtrap captures messages in its sandbox. Gmail delivers to real recipients. En
 
 Run `docker compose up -d --build api worker` after changing settings. Register, then choose **Forgot password** and check the selected inbox. Compose defaults to Mailpit when SMTP_HOST is omitted. Explicitly set `SMTP_HOST=` and clear SMTP credentials to see the reset OTP in `docker compose logs -f api` in development only. Protect those logs. Production without a provider returns 503 for recovery and keeps receipts queued. Delivery failures never print codes.
 
+See the [authentication audit](docs/auth-audit.md) for the implementation and test matrix. New passwords use [bcrypt](https://pypi.org/project/bcrypt/) at cost 12. Legacy Argon2id accounts migrate after successful login when the password fits bcrypt. Longer passphrases keep their original hash until reset.
+
 ## Tech stack
 
 - **API** — Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic and PostgreSQL 16
 - **Client** — React, TypeScript, Vite and Tailwind CSS
-- **Identity and jobs** — JWT, Argon2id, Redis, Celery and Stripe test mode
+- **Identity and jobs** — JWT, bcrypt (legacy Argon2id verification), Redis, Celery and Stripe test mode
 - **Delivery** — Docker Compose, GitHub Actions and a [Render Blueprint](render.yaml)
 - **Quality** — pytest, HTTPX, factory-boy, Node tests, Ruff, Black, mypy and pre-commit
 

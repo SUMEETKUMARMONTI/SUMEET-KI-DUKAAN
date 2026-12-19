@@ -35,7 +35,7 @@ The test uses disposable SQLite for upgrade, schema comparison, constraints, rea
 
 Use [Swagger](http://localhost:8000/docs) under /api/v1/auth. Use disposable local accounts only. Anyone with access to [Mailpit](http://localhost:8025) can read recovery codes.
 
-1. POST /register and POST /login with the same JSON, for example `{"email":"buyer@example.com","password":"local-example-12345"}`. Passwords must contain 12–128 characters.
+1. POST /register and POST /login with the same JSON, for example `{"email":"buyer@example.com","password":"local-example-12345"}`. New passwords must contain at least 12 characters and fit in 72 UTF-8 bytes.
 2. Paste the access token into Authorize. GET /me returns your profile. GET /admin returns 403 for customers.
 3. Follow [Step 3B](../README.md#step-3b--admin-invites) to create a separate invited admin. Sign in with that account and verify GET /admin returns 200.
 4. POST /refresh with `{"refresh_token":"..."}`. Save the new pair. POST /logout with the latest refresh token. GET /me should now return 401.

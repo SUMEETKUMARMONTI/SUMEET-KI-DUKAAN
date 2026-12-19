@@ -1,17 +1,22 @@
 from collections.abc import Iterator
+from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
 from unittest.mock import Mock
 
+import bcrypt
+import jwt
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine, update
+from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import Session
 
 from app.auth import router
+from app.db import settings
 from app.main import app, get_session
-from app.models import Base, User
+from app.models import AuthGrant, Base, User
 
 root = "/api/v1/auth/"
 account = {"email": "buyer@example.com", "password": "testing-only-1234"}
@@ -104,6 +109,7 @@ def test_reset(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     mail.assert_called_once()
     body = {"token": mail.call_args.args[1], "new_password": "new-test-passphrase"}
     assert client.post(root + "reset-password", json=body).status_code == 204
+    _assert_bcrypt(account["email"], body["new_password"])
     assert client.post(root + "reset-password", json=body).status_code == 401
     for pair in sessions:
         assert client.get(root + "me", headers=_headers(pair)).status_code == 401
@@ -142,8 +148,104 @@ def test_invite(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     )
     created = client.post(path, json=body)
     assert created.status_code == 201 and created.json()["role"] == "admin"
+    _assert_bcrypt(body["email"], body["password"])
     assert secret not in created.text
     count = Mock(return_value=11)
     monkeypatch.setattr(router.cache, "eval", count)
     assert client.post(path, json=body).status_code == 429
     assert count.call_args.args[2].endswith(path)
+
+
+def test_session_contract(client: TestClient) -> None:
+    """Check both signed lifetimes, persisted digests and logout revocation."""
+    pair = _login(client)
+    key = settings.jwt_secret.get_secret_value()
+
+    def claims(token: str) -> dict[str, int]:
+        return jwt.decode(token, key, algorithms=["HS256"])
+
+    access = claims(pair["access_token"])
+    refresh = claims(pair["refresh_token"])
+    assert 899 <= access["exp"] - access["iat"] <= 900
+    assert 604799 <= refresh["exp"] - refresh["iat"] <= 604800
+    for idx in range(2):
+        raw = pair["refresh_token"]
+        for db in app.dependency_overrides[get_session]():
+            assert (
+                db.scalars(select(AuthGrant.digest)).one()
+                == sha256(raw.encode()).hexdigest()
+            )
+        if idx == 0:
+            pair = client.post(root + "refresh", json={"refresh_token": raw}).json()
+            assert claims(pair["refresh_token"])["exp"] == refresh["exp"]
+    body = {"refresh_token": pair["refresh_token"]}
+    assert client.post(root + "logout", json=body).status_code == 204
+    assert client.post(root + "refresh", json=body).status_code == 401
+
+
+def _assert_bcrypt(email: str, password: str) -> None:
+    for db in app.dependency_overrides[get_session]():
+        encoded = db.scalars(
+            select(User.password_hash).where(User.email == email)
+        ).one()
+        assert encoded.startswith("$2b$12$")
+        assert bcrypt.checkpw(password.encode(), encoded.encode())
+
+
+def test_bcrypt_policy(client: TestClient) -> None:
+    """Validate password boundaries and reject suffixes beyond bcrypt's byte limit."""
+    _assert_bcrypt(account["email"], account["password"])
+    email = "second@example.com"
+    for bad in ("a" * 11, "b" * 73, "🚀" * 19):
+        body = {"email": email, "password": bad}
+        assert client.post(root + "register", json=body).status_code == 422
+        assert (
+            client.post(
+                "/api/v1/admin/signup", json={**body, "invite_code": token_urlsafe()}
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                root + "reset-password", json={"token": "test", "new_password": bad}
+            ).status_code
+            == 422
+        )
+    for n, password in enumerate(("a" * 12, "🚀" * 18)):
+        body = {"email": f"second{n}@example.com", "password": password}
+        assert client.post(root + "register", json=body).status_code == 201
+        _assert_bcrypt(body["email"], password)
+        assert (
+            client.post(
+                root + "login", json={**body, "password": password + "x"}
+            ).status_code
+            == 401
+        )
+        assert client.post(root + "login", json=body).status_code == 200
+
+
+@pytest.mark.parametrize("size", [20, 90])
+def test_legacy_password(client: TestClient, size: int) -> None:
+    """Only migrate a legacy hash after exact, successful verification."""
+    password = "a" * size
+    original = PasswordHasher().hash(password)
+    for db in app.dependency_overrides[get_session]():
+        db.execute(update(User).values(password_hash=original))
+        db.commit()
+    assert (
+        client.post(
+            root + "login", json={**account, "password": password + "x"}
+        ).status_code
+        == 401
+    )
+    for db in app.dependency_overrides[get_session]():
+        assert db.scalars(select(User.password_hash)).one() == original
+    assert (
+        client.post(root + "login", json={**account, "password": password}).status_code
+        == 200
+    )
+    if size <= 72:
+        _assert_bcrypt(account["email"], password)
+    else:
+        for db in app.dependency_overrides[get_session]():
+            assert db.scalars(select(User.password_hash)).one() == original

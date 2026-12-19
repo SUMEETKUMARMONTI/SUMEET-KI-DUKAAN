@@ -13,7 +13,16 @@ from app.mail import deliver
 from app.models import User
 
 from . import service
-from .schemas import Account, AdminSignup, Credentials, Pair, Profile, Refresh, Reset
+from .schemas import (
+    Account,
+    AdminSignup,
+    Credentials,
+    Pair,
+    Profile,
+    Refresh,
+    Reset,
+    Signup,
+)
 
 DB = Annotated[Session, Depends(get_session)]
 cache = Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2)
@@ -91,7 +100,7 @@ def admin(user: Annotated[User, Depends(require_admin)]) -> User:
 
 
 @router.post("/register", status_code=201, dependencies=write)
-def register(body: Credentials, db: DB) -> Profile:
+def register(body: Signup, db: DB) -> Profile:
     """Create a customer account."""
     return service.register(db, body)
 

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
 
 class Input(BaseModel):
@@ -15,7 +15,21 @@ class Credentials(Account):
     password: SecretStr = Field(min_length=12, max_length=128)
 
 
-class AdminSignup(Credentials):
+def _new_password(value: SecretStr) -> SecretStr:
+    raw = value.get_secret_value()
+    if len(raw) < 12 or len(raw.encode()) > 72:
+        raise ValueError("Use at least 12 characters and at most 72 UTF-8 bytes")
+    return value
+
+
+NewPassword = Annotated[SecretStr, AfterValidator(_new_password)]
+
+
+class Signup(Account):
+    password: NewPassword
+
+
+class AdminSignup(Signup):
     invite_code: SecretStr = Field(max_length=1024)
 
 
@@ -35,7 +49,7 @@ class Refresh(Input):
 
 class Reset(Input):
     token: Token
-    new_password: SecretStr = Field(min_length=12, max_length=128)
+    new_password: NewPassword
 
 
 class Pair(BaseModel):

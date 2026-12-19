@@ -27,6 +27,7 @@ import {
   type Product,
   type Cart,
   type Order,
+  validNewPassword,
   type Pair,
 } from "./api";
 import Payment from "./Payment";
@@ -278,6 +279,11 @@ function App() {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
     run(async () => {
+      if (
+        (view === "register" || view === "reset-password") &&
+        !validNewPassword(String(data.password ?? data.new_password ?? ""))
+      )
+        throw Error("Use at least 12 characters and at most 72 UTF-8 bytes.");
       if (view === "forgot-password" || view === "reset-password") {
         await api("auth/" + view, "POST", data);
         setToast(
@@ -740,7 +746,9 @@ function App() {
                   )}
                   {view !== "forgot-password" && (
                     <label>
-                      Password · 12–128 characters
+                      Password
+                      {view !== "login" &&
+                        " · 12+ characters, up to 72 UTF-8 bytes"}
                       <input
                         name={
                           view === "reset-password"
@@ -750,7 +758,7 @@ function App() {
                         type="password"
                         required
                         minLength={12}
-                        maxLength={128}
+                        maxLength={view === "login" ? 256 : 128}
                       />
                     </label>
                   )}

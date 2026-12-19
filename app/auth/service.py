@@ -5,9 +5,10 @@ from secrets import compare_digest, token_urlsafe
 from threading import BoundedSemaphore
 from time import time
 
+import bcrypt
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -16,16 +17,31 @@ from app.db import settings
 from app.models import AuthGrant, User
 
 from . import repository as repo
-from .schemas import AdminSignup, Credentials, Pair, Profile, Reset
+from .schemas import AdminSignup, Credentials, Pair, Profile, Reset, Signup
 
-hasher = PasswordHasher()
-_dummy = hasher.hash(token_urlsafe())
+legacy_hasher = PasswordHasher()
 _hash_slots = BoundedSemaphore(1 if settings.shop_hosted else 4)
 
 
 def _hash(password: str) -> str:
     with _hash_slots:
-        return hasher.hash(password)
+        return bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=12)).decode()
+
+
+_dummy = _hash(token_urlsafe())
+
+
+def _matches(encoded: str, password: str) -> bool:
+    raw = password.encode()
+    with _hash_slots:
+        try:
+            if encoded.startswith("$argon2id$"):
+                return legacy_hasher.verify(encoded, password)
+            if len(raw) > 72:
+                return False
+            return bcrypt.checkpw(raw, encoded.encode())
+        except (VerificationError, InvalidHashError, ValueError):
+            return False
 
 
 _week = 7 * 86400
@@ -84,7 +100,7 @@ def authenticate(db: Session, token: str, kind: str) -> tuple[User, AuthGrant]:
     return user, g
 
 
-def register(db: Session, body: Credentials) -> Profile:
+def register(db: Session, body: Signup) -> Profile:
     """Keep public registration customer-only."""
     return _create_account(db, body, "customer")
 
@@ -104,7 +120,7 @@ def register_admin(db: Session, body: AdminSignup) -> Profile:
     return _create_account(db, body, "admin")
 
 
-def _create_account(db: Session, body: Credentials, role: str) -> Profile:
+def _create_account(db: Session, body: Signup, role: str) -> Profile:
     user = User(
         email=body.email.lower(),
         password_hash=_hash(body.password.get_secret_value()),
@@ -144,17 +160,13 @@ def _issue(db: Session, g: AuthGrant) -> Pair:
 
 
 def login(db: Session, body: Credentials) -> Pair:
-    """Perform an Argon2 verification even for unknown accounts."""
+    """Verify the stored format without truncating legacy passphrases."""
     user = repo.by_email(db, body.email)
-    try:
-        with _hash_slots:
-            hasher.verify(
-                user.password_hash if user else _dummy, body.password.get_secret_value()
-            )
-    except VerifyMismatchError:
-        raise HTTPException(401, "Invalid credentials") from None
-    if not user:
+    password = body.password.get_secret_value()
+    if not _matches(user.password_hash if user else _dummy, password) or not user:
         raise HTTPException(401, "Invalid credentials")
+    if user.password_hash.startswith("$argon2id$") and len(password.encode()) <= 72:
+        user.password_hash = _hash(password)
     return _issue(db, _new(db, user, "refresh", _week))
 
 

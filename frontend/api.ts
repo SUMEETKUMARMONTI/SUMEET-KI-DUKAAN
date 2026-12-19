@@ -1,3 +1,6 @@
+export const validNewPassword = (password: string) =>
+  Array.from(password).length >= 12 &&
+  new TextEncoder().encode(password).length <= 72;
 export interface Pair {
   access_token: string;
   refresh_token: string;

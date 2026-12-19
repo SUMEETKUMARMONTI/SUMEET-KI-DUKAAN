@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { api, money, session, current } from "./api.ts";
+import { api, money, session, current, validNewPassword } from "./api.ts";
+test("new passwords count Unicode characters and UTF-8 bytes", () => {
+  assert.equal(validNewPassword("a".repeat(11)), false);
+  assert.equal(validNewPassword("a".repeat(12)), true);
+  assert.equal(validNewPassword("🚀".repeat(11)), false);
+  assert.equal(validNewPassword("🚀".repeat(18)), true);
+  assert.equal(validNewPassword("🚀".repeat(18) + "a"), false);
+});
 const pair = { access_token: "access", refresh_token: "refresh" };
 test("money uses Indian grouping and paise", () =>
   assert.equal(money(12345678), "₹1,23,456.78"));
