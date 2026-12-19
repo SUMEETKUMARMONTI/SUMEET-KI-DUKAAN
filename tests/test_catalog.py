@@ -45,8 +45,8 @@ def test_search(client: TestClient) -> None:
         params=dict(
             q="COFFEE",
             category="kitchen",
-            min_price=1950,
-            max_price=1950,
+            min_price=156000,
+            max_price=156000,
             in_stock=True,
         ),
     ).json()

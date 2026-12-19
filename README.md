@@ -1,10 +1,14 @@
-# ShopSphere
+# SUMEET KI DUNKAN
+
+**Built by Sumeet Kumar Monti** · Python & FastAPI Developer · Data Science · Technical Trainer
+
+[Portfolio](https://sumeet-kumar-monti.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/sumeetkumarmonti932003/) · [GitHub](https://github.com/SUMEETKUMARMONTI)
 
 [Live storefront](https://shopsphere-monti.onrender.com) · [Interactive API](https://shopsphere-monti.onrender.com/docs) · [CI results](https://github.com/SUMEETKUMARMONTI/ShopSphere/actions) · [Developer guide](docs/guide.md)
 
-ShopSphere is a full-stack store built around a checkout problem. When two customers try to buy the last speaker, only one should get an order. The other should keep their cart. A PostgreSQL concurrency test checks both outcomes.
+SUMEET KI DUNKAN is a full-stack store built around a checkout problem. When two customers try to buy the last speaker, only one should get an order. The other should keep their cart. A PostgreSQL concurrency test checks both outcomes.
 
-![ShopSphere storefront, Audio category and Pebble Pocket Speaker details](docs/demo.gif)
+![SUMEET KI DUNKAN storefront, Audio category and Pebble Pocket Speaker details](docs/demo.gif)
 
 **Try it** — Select **Shop audio**, open **Pebble Pocket Speaker** and check its stock and reviews. The [free Render service](https://render.com/docs/free) can take about a minute to wake up. Its database expires after 30 days. Use fictional details. Stripe test payments and email delivery are disabled on the public instance.
 
@@ -81,7 +85,7 @@ erDiagram
 ## Challenges & Design Decisions
 
 - **Concurrent checkout.** Lock product rows in ascending ID order to reduce deadlocks. Validate every quantity before committing stock changes, order lines and cart removal together. A stock conflict returns HTTP 409.
-- **Changing prices.** Store integer USD cents and copy prices and names into order lines. Editing the catalog leaves old receipts intact.
+- **Changing prices.** Store integer paise for INR prices and copy prices and names into order lines. Editing the catalog leaves old receipts intact.
 - **Retried payments.** Bind a PaymentIntent to an order and verify signed events against its amount and currency. A locked pending order can transition to paid once.
 - **Email failures.** Commit a unique confirmation record with the payment. Celery retries pending mail. A crash after SMTP acceptance can still cause a duplicate.
 - **Catalog performance.** Join categories and batch image loading. A nonempty page uses three catalog queries including the count. Deep offsets remain a scaling limit.
@@ -98,3 +102,5 @@ npm --prefix frontend run build
 ```
 
 The [deployment build](https://github.com/SUMEETKUMARMONTI/ShopSphere/actions/runs/50348869178) passed 41 backend tests and 5 frontend tests with 93.50% backend coverage. CI enforces an 80% backend minimum. See [integration details](docs/guide.md#full-integration-run) and [deployment notes](docs/guide.md#render-portfolio-deployment).
+
+© 2026 Sumeet Kumar Monti. All rights reserved. Third-party dependencies and assets retain their respective licenses.

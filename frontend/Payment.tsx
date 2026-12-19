@@ -38,7 +38,7 @@ function Card({ order, done }: { order: Order; done: () => void }) {
       <PaymentElement />
       <p role="alert">{error}</p>
       <button className="primary" disabled={!sdk || busy}>
-        Pay {money(order.total_cents)} · Test mode
+        Pay {money(order.total_cents, order.currency)} · Test mode
       </button>
     </form>
   );

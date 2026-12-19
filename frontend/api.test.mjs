@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { api, money, session, current } from "./api.ts";
 const pair = { access_token: "access", refresh_token: "refresh" };
-test("money uses integer cents", () => assert.equal(money(10497), "$104.97"));
+test("money uses Indian grouping and paise", () =>
+  assert.equal(money(12345678), "₹1,23,456.78"));
 test("concurrent 401s share one rotation and retry with the replacement", async (t) => {
   session(pair);
   let rotations = 0;

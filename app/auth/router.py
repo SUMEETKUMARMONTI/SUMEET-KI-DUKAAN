@@ -113,7 +113,7 @@ def send_reset(email: str, token: str) -> None:
     message = EmailMessage()
     message["To"] = email
     message["From"] = "support@shopsphere.test"
-    message["Subject"] = "Reset your ShopSphere password"
+    message["Subject"] = "Reset your SUMEET KI DUNKAN password"
     message.set_content(f"Enter this code within 15 minutes:\n\n{token}\n")
     try:
         if settings.shop_hosted:

@@ -84,6 +84,7 @@ class Order(Entity):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     status: Mapped[str] = mapped_column(String(24), index=True)
     shipping_address: Mapped[str] = mapped_column(String(1000))
+    currency: Mapped[str] = mapped_column(String(3), default="INR")
     total_cents: Mapped[int] = mapped_column()
     payment_intent_id: Mapped[str | None] = mapped_column(String(255), unique=True)
     __table_args__ = (

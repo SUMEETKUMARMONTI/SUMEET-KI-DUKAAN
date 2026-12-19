@@ -47,7 +47,7 @@ def intent(order: Order) -> dict[str, Any]:
         key,
         {
             "amount": str(order.total_cents),
-            "currency": "usd",
+            "currency": order.currency.lower(),
             "payment_method_types[]": "card",
             "metadata[order_id]": str(order.id),
         },

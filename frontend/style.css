@@ -524,3 +524,85 @@ main {
     padding-bottom: 2px;
   }
 }
+
+.brand {
+  white-space: nowrap;
+  font-size: clamp(16px, 1.7vw, 24px);
+  letter-spacing: -0.045em;
+}
+.creator-top,
+.creator-base,
+.profiles,
+.profiles a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.creator-top,
+.creator-base {
+  justify-content: space-between;
+  gap: 20px;
+}
+.creator small {
+  color: #ad410b;
+  letter-spacing: 0.14em;
+  font-weight: 750;
+  font-size: 11px;
+}
+.creator h2 {
+  font-size: clamp(24px, 3vw, 38px);
+  letter-spacing: -0.045em;
+  color: #1d1b19;
+  font-weight: 800;
+  margin: 6px 0;
+}
+.creator p,
+.creator-base {
+  font-size: 14px;
+  color: #605d56;
+}
+.profiles {
+  gap: 8px;
+}
+.profiles a {
+  gap: 5px;
+  color: #201d19;
+  border: 1px solid #dad6cf;
+  border-radius: 30px;
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.profiles a:first-child {
+  background: #211e1b;
+  color: white;
+  border-color: #211e1b;
+}
+.profiles a:hover,
+.profiles a:focus-visible {
+  background: #ffb778;
+  color: #23180e;
+}
+.creator-base {
+  margin-top: 26px;
+  border-top: 1px solid #eeeae5;
+  padding-top: 20px;
+  font-size: 12px;
+  gap: 7px;
+}
+@media (max-width: 480px) {
+  .brand {
+    font-size: clamp(13px, 4vw, 17px);
+    gap: 4px;
+  }
+  .brand svg {
+    width: 23px;
+  }
+  nav {
+    gap: 10px;
+  }
+  .profiles a {
+    padding: 10px;
+    font-size: 13px;
+  }
+}

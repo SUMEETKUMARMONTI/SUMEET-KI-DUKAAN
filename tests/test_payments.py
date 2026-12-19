@@ -26,7 +26,7 @@ obj = {
     "object": "payment_intent",
     "id": "pi_example",
     "amount": 250,
-    "currency": "usd",
+    "currency": "inr",
     "metadata": {"order_id": "1"},
     "livemode": False,
     "status": "requires_payment_method",
@@ -156,7 +156,7 @@ def test_dispatch(
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
-        ({"currency": "eur"}, 409),
+        ({"currency": "usd"}, 409),
         ({"amount": 251}, 409),
         ({"metadata": {"order_id": "2"}}, 409),
         ({"livemode": True}, 502),

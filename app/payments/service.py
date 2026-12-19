@@ -15,7 +15,7 @@ TTL = timedelta(minutes=30)
 
 def _validate(order: Order, obj: dict[str, Any]) -> None:
     if (
-        obj.get("currency") != "usd"
+        obj.get("currency") != order.currency.lower()
         or obj.get("amount") != order.total_cents
         or obj.get("metadata", {}).get("order_id") != str(order.id)
         or obj.get("livemode") is not False
@@ -34,7 +34,7 @@ def start(db: Session, oid: int, uid: int) -> dict[str, str]:
     if order.status != "pending" or created + TTL <= datetime.now(UTC):
         raise HTTPException(409, "Order unavailable for payment")
     if not 50 <= order.total_cents <= 99999999:
-        raise HTTPException(422, "Unsupported USD payment amount")
+        raise HTTPException(422, f"Unsupported {order.currency} payment amount")
     obj = gateway.intent(order)
     _validate(order, obj)
     if obj.get("status") not in {

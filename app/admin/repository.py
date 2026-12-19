@@ -20,7 +20,9 @@ def daily(db: Session, start: datetime) -> dict[str, Daily]:
     )
     rows = db.execute(
         select(day, func.sum(Order.total_cents), func.count())
-        .where(Order.created_at >= start, Order.status.in_(SOLD))
+        .where(
+            Order.currency == "INR", Order.created_at >= start, Order.status.in_(SOLD)
+        )
         .group_by(day)
     )
     return {

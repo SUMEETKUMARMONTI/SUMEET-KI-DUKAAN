@@ -23,7 +23,10 @@ type Metrics = {
 type Item = Product & { active: boolean; category_id: number };
 type Inventory = { items: Item[]; total: number };
 type Category = { id: number; name: string };
-type Summary = Pick<Order, "id" | "status" | "total_cents" | "created_at">;
+type Summary = Pick<
+  Order,
+  "currency" | "id" | "status" | "total_cents" | "created_at"
+>;
 type Section = "Overview" | "Inventory" | "Orders";
 const date = (s: string) =>
   new Date(s + "T12:00:00Z").toLocaleDateString("en-US", {
@@ -39,7 +42,7 @@ function Chart({ days }: { days: Day[] }) {
     <section className="panel">
       <div className="row">
         <h3>Sales by order date</h3>
-        <small>UTC · USD</small>
+        <small>UTC · INR</small>
       </div>
       <div className="readout" aria-live="polite">
         {date(point.day)} · {money(point.sales_cents)} · {point.purchases}{" "}
@@ -152,7 +155,7 @@ function Editor({
           </select>
         </label>
         <label>
-          Price (USD)
+          Price (INR)
           <input
             required
             name="price"
@@ -519,10 +522,14 @@ export default function Admin() {
                 {detail.items.map((i) => (
                   <div key={i.product_id} className="row">
                     {i.quantity} × {i.product_name}
-                    <b>{money(i.quantity * i.unit_price_cents)}</b>
+                    <b>
+                      {money(i.quantity * i.unit_price_cents, detail.currency)}
+                    </b>
                   </div>
                 ))}
-                <strong>Total {money(detail.total_cents)}</strong>
+                <strong>
+                  Total {money(detail.total_cents, detail.currency)}
+                </strong>
                 {next[detail.status] && (
                   <button
                     className="primary"
@@ -576,7 +583,7 @@ export default function Admin() {
                   >
                     #{o.id} · {new Date(o.created_at).toLocaleDateString()}
                     <span>{o.status}</span>
-                    <strong>{money(o.total_cents)}</strong>
+                    <strong>{money(o.total_cents, o.currency)}</strong>
                     <ArrowRight size={17} />
                   </button>
                 ))}

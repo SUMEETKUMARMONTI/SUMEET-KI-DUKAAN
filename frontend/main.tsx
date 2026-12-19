@@ -11,6 +11,7 @@ import {
   Trash2,
   SlidersHorizontal,
   Orbit,
+  ArrowUpRight,
   Check,
   X,
   ChevronDown,
@@ -110,7 +111,7 @@ function App() {
     [toast, setToast] = useState(""),
     [waiting, setWaiting] = useState(false);
   const [saved, setSaved] = useState<Product[]>(() =>
-    JSON.parse(localStorage.getItem("favorites") || "[]"),
+    JSON.parse(localStorage.getItem("favorites-inr") || "[]"),
   );
   const after = useRef<View>("shop"),
     grid = useRef<HTMLElement>(null);
@@ -302,7 +303,7 @@ function App() {
       ? saved.filter((s) => s.id !== item.id)
       : [...saved, item];
     setSaved(next);
-    localStorage.setItem("favorites", JSON.stringify(next));
+    localStorage.setItem("favorites-inr", JSON.stringify(next));
   };
   const cards = (items: Product[]) => (
     <div className="cards">
@@ -348,7 +349,7 @@ function App() {
         <div className="line" key={i.product_id}>
           <div>
             <strong>{i.product_name}</strong>
-            {i.quantity} × {money(i.unit_price_cents)}
+            {i.quantity} × {money(i.unit_price_cents, basket.currency)}
             {i.available === false && <p>Unavailable</p>}
           </div>
           {edit && (
@@ -377,12 +378,12 @@ function App() {
               </button>
             </div>
           )}
-          <b>{money(i.quantity * i.unit_price_cents)}</b>
+          <b>{money(i.quantity * i.unit_price_cents, basket.currency)}</b>
         </div>
       ))}
       <div className="row text-xl font-bold">
         <span>Total</span>
-        {money(basket.total_cents)}
+        {money(basket.total_cents, basket.currency)}
       </div>
     </>
   );
@@ -398,7 +399,7 @@ function App() {
         <div className="wrap bar">
           <button className="brand" onClick={home}>
             <Orbit />
-            ShopSphere
+            SUMEET KI DUNKAN
           </button>
           <form
             className="search"
@@ -549,7 +550,7 @@ function App() {
                 >
                   {["min", "max"].map((v, i) => (
                     <label key={v}>
-                      {i ? "Maximum" : "Minimum"} $
+                      {i ? "Maximum" : "Minimum"} ₹
                       <input
                         type="number"
                         name={v}
@@ -847,7 +848,7 @@ function App() {
                     >
                       #{o.id} · {new Date(o.created_at).toLocaleDateString()}{" "}
                       <b>{o.status}</b>
-                      {money(o.total_cents)}
+                      {money(o.total_cents, o.currency)}
                     </button>
                   ))}
                   <div className="row">
@@ -901,8 +902,38 @@ function App() {
           </>
         )}
       </main>
-      <footer className="wrap row">
-        <b>ShopSphere</b>USD · Test store
+      <footer className="wrap creator">
+        <div className="creator-top">
+          <div>
+            <small>DESIGNED &amp; BUILT BY</small>
+            <h2>Sumeet Kumar Monti</h2>
+            <p>
+              Python &amp; FastAPI Developer · Data Science · Technical Trainer
+            </p>
+          </div>
+          <div className="profiles">
+            {[
+              ["Portfolio", "https://sumeet-kumar-monti.vercel.app/"],
+              [
+                "LinkedIn",
+                "https://www.linkedin.com/in/sumeetkumarmonti932003/",
+              ],
+              ["GitHub", "https://github.com/SUMEETKUMARMONTI"],
+            ].map(([label, url]) => (
+              <a key={url} href={url} target="_blank" rel="noopener noreferrer">
+                {label}
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </div>
+        <div className="creator-base">
+          <span>
+            © {new Date().getFullYear()} Sumeet Kumar Monti. All rights
+            reserved.
+          </span>
+          <span>SUMEET KI DUNKAN · INR · Demo store</span>
+        </div>
       </footer>
     </>
   );

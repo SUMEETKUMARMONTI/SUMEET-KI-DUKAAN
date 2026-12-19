@@ -20,6 +20,7 @@ export interface Line {
   available?: boolean;
 }
 export interface Cart {
+  currency?: string;
   items: Line[];
   total_cents: number;
 }
@@ -29,10 +30,11 @@ export interface Order extends Cart {
   created_at: string;
   shipping_address: string;
 }
-export const money = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
-    n / 100,
-  );
+export const money = (n: number, currency = "INR") =>
+  new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+    style: "currency",
+    currency,
+  }).format(n / 100);
 let tokens: Pair | null = null;
 let generation = 0;
 export const session = (pair: Pair | null) => {

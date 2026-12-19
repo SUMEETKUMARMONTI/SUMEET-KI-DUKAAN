@@ -1,6 +1,10 @@
-# ShopSphere developer guide
+# SUMEET KI DUNKAN developer guide
 
 Run commands from the repository root unless specified otherwise.
+
+## Currency
+
+API fields ending in _cents retain their names for compatibility. Catalog prices and new orders use INR paise. Migration 0005 applies a fixed demo price scale of 80 rupees per former dollar to unchanged seed products. This is not a live exchange rate. Review custom prices manually. Earlier orders retain USD and are excluded from INR revenue.
 
 ## Run locally
 
@@ -25,7 +29,7 @@ docker compose exec api alembic check
 docker compose exec db psql -U postgres -d shop -c "\dt"
 ```
 
-The test uses disposable SQLite for upgrade, schema comparison, constraints, readiness and rollback. The other commands inspect PostgreSQL. Expect revision 0004 at head and eleven domain tables plus alembic_version. Never downgrade a populated database to base because that drops all tables.
+The test uses disposable SQLite for upgrade, schema comparison, constraints, readiness and rollback. The other commands inspect PostgreSQL. Expect revision 0005 at head and eleven domain tables plus alembic_version. Never downgrade a populated database to base because that drops all tables.
 
 ## Authentication walkthrough
 
@@ -59,7 +63,7 @@ Browse [categories](http://localhost:8000/api/v1/categories) or [kitchen items m
 | --- | --- |
 | q | Literal case-insensitive substring in name or description |
 | category | Category slug |
-| min_price, max_price | Inclusive bounds in cents |
+| min_price, max_price | Inclusive bounds in paise |
 | in_stock | true for available items, false for sold out |
 | sort | featured, newest, price_asc, price_desc or name |
 | page, page_size | Start at 1, default 20 items, maximum 100 |
@@ -85,7 +89,7 @@ Run the seed command, sign in through Swagger and select an available product ID
 
 | Method and path | Behavior |
 | --- | --- |
-| GET /cart | Fetch current prices, availability and total cents |
+| GET /cart | Fetch current prices, availability and total paise |
 | POST /cart/items | Add units with `{"product_id":2,"quantity":1}` |
 | PUT /cart/items/2 | Set absolute quantity with `{"quantity":2}` |
 | DELETE /cart/items/2 | Remove a product by ID |
@@ -122,7 +126,7 @@ stripe listen --events payment_intent.succeeded,payment_intent.payment_failed,pa
 ```
 
 1. In local .env set STRIPE_SECRET_KEY to the sandbox secret key (sk_test_ prefix) and STRIPE_WEBHOOK_SECRET to the whsec_ value printed by the listener. Restart the stack with `docker compose up --build -d`. Keep both values private. Without them the rest of the app runs but payment operations are disabled.
-2. Follow the catalog and checkout walkthrough to create a fresh pending order. Use USD totals between 50 and 99,999,999 cents. In Swagger POST /api/v1/payments/orders/{oid}/intent with the returned order ID. Only the owner can request an intent. Keep client_secret private.
+2. Follow the catalog and checkout walkthrough to create a fresh pending order. Use INR totals between 50 and 99,999,999 paise. In Swagger POST /api/v1/payments/orders/{oid}/intent with the returned order ID. Only the owner can request an intent. Keep client_secret private.
 3. Substitute the returned payment_intent_id for pi_REPLACE below. This uses Stripe's sandbox payment method to confirm that specific order.
 
 ```sh
@@ -134,7 +138,7 @@ stripe payment_intents confirm pi_REPLACE --payment-method=pm_card_visa
 
 ### Payment design decisions
 
-- Each order has a stable idempotency key and unique PaymentIntent binding. The webhook verifies the raw request signature, test mode, amount received, USD currency and order metadata. A locked pending order can transition only once. Declines leave it retryable.
+- Each order has a stable idempotency key and unique PaymentIntent binding. The webhook verifies the raw request signature, test mode, amount received, INR currency and order metadata. A locked pending order can transition only once. Declines leave it retryable.
 - A paid order and its unique confirmation record commit together. Celery Beat schedules scans every 30 seconds. Workers lock unsent records and retry mail failures. A crash after SMTP acceptance but before marking delivery can still duplicate email.
 - After 30 minutes, workers release unpaid stock only when no intent exists or cancellation is confirmed. Processing or successful payments keep their inventory. If a success event is missed, replay the signed event through Stripe before fulfillment. The order lock spans Stripe requests, so slow responses can delay concurrent updates to that order.
 - Local development uses Mailpit and one Beat scheduler. Use [Stripe testing documentation](https://docs.stripe.com/testing) for sandbox payment methods.
@@ -150,7 +154,7 @@ For local React development, start the API with `docker compose up --build -d ap
 
 ### Browser smoke test
 
-1. Search for coffee and verify the dripper and grinder appear. Apply a maximum price of 20 USD to leave only the dripper.
+1. Search for coffee and verify the dripper and grinder appear. Apply a maximum price of ₹1,600 to leave only the dripper.
 2. Select an available product, register a disposable customer and add it to the bag. Change its quantity and check the total.
 3. Enter a test shipping address and reserve. Verify the pending order appears in history and the bag is empty.
 4. With sandbox keys and the webhook listener enabled, complete test payment. Check the server-confirmed status and Mailpit receipt.

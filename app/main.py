@@ -19,7 +19,7 @@ from app.orders.router import router as orders_router
 from app.payments.router import router as payments_router
 from app.reviews.router import router as reviews_router
 
-app = FastAPI(title="ShopSphere", version="0.1.0")
+app = FastAPI(title="SUMEET KI DUNKAN", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[] if settings.shop_hosted else [settings.cors_origin],
