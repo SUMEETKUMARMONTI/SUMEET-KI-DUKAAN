@@ -67,7 +67,9 @@ jobs:
         run: |
           docker compose exec -T api alembic check
           curl --fail --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:5173/api/v1/health
-          curl --fail http://127.0.0.1:5173/ | grep -q 'SUMEET KI DUKAAN'
+          for path in / /signup /admin/signup; do
+            curl --fail "http://127.0.0.1:5173$path" | grep -q 'SUMEET KI DUKAAN'
+          done
       - name: Test with PostgreSQL and Redis
         run: |
           docker compose exec -T \
@@ -94,6 +96,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm --prefix frontend ci
       - name: Test Render image on an isolated database
         run: |
           export ADMIN_SECRET_KEY="$(openssl rand -hex 32)"
@@ -104,4 +110,5 @@ jobs:
           curl -fsS --retry 15 --retry-delay 3 --retry-all-errors http://127.0.0.1:10000/health
           curl -fsS http://127.0.0.1:10000/ | grep -q 'SUMEET KI DUKAAN'
           curl -fsS 'http://127.0.0.1:10000/api/v1/products?page_size=1' | python -c 'import json,sys; assert json.load(sys.stdin)["total"] == 50'
+          node frontend/signup.browser.mjs
           stack exec -T hosted celery -A app.jobs:celery inspect ping --timeout=5

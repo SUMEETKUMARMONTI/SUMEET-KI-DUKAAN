@@ -29,6 +29,9 @@ import {
   type Order,
   loadAccount,
   validNewPassword,
+  createAccount,
+  signupPage,
+  type SignupPage,
   type Pair,
 } from "./api";
 import Payment from "./Payment";
@@ -41,7 +44,7 @@ type View =
   | "shop"
   | "detail"
   | "login"
-  | "register"
+  | SignupPage
   | "forgot-password"
   | "reset-password"
   | "cart"
@@ -89,7 +92,9 @@ function Photo({ p, index = 0 }: { p: Product; index?: number }) {
 }
 function App() {
   const [admin, setAdmin] = useState(false);
-  const [view, setView] = useState<View>("shop"),
+  const [view, setView] = useState<View>(
+      () => signupPage(location.pathname) ?? "shop",
+    ),
     [email, setEmail] = useState(""),
     [cart, setCart] = useState(empty),
     [p, setProduct] = useState<Product>(),
@@ -117,11 +122,36 @@ function App() {
   );
   const after = useRef<View>("shop"),
     grid = useRef<HTMLElement>(null);
-  const go = (v: View) => {
+  const go = (v: View, replace = false) => {
+    const path =
+      v === "signup" ? "/signup" : v === "admin-signup" ? "/admin/signup" : "/";
+    if (location.pathname !== path) {
+      if (replace) window.history.replaceState(null, "", path);
+      else window.history.pushState(null, "", path);
+    }
     setError("");
     setView(v);
     window.scrollTo(0, 0);
   };
+  useEffect(() => {
+    const navigate = () => {
+      const next = signupPage(location.pathname);
+      if (next && current()) window.history.replaceState(null, "", "/");
+      setView(next && !current() ? next : "shop");
+      setError("");
+    };
+    window.addEventListener("popstate", navigate);
+    return () => window.removeEventListener("popstate", navigate);
+  }, []);
+  useEffect(() => {
+    const title =
+      view === "signup"
+        ? "Customer signup"
+        : view === "admin-signup"
+          ? "Admin signup"
+          : "Everyday goods";
+    document.title = "SUMEET KI DUKAAN · " + title;
+  }, [view]);
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -190,8 +220,7 @@ function App() {
     };
   }, [f]);
   const browse = (changes: Partial<typeof initial>, scroll = true) => {
-    setView("shop");
-    setError("");
+    go("shop");
     setFilters({ ...f, page: 1, ...changes });
     if (scroll) requestAnimationFrame(() => grid.current?.scrollIntoView());
     else window.scrollTo(0, 0);
@@ -278,10 +307,11 @@ function App() {
   }, [waiting, order, view]);
   const auth = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const form = new FormData(e.currentTarget);
+    const data = Object.fromEntries(form);
     run(async () => {
       if (
-        (view === "register" || view === "reset-password") &&
+        view === "reset-password" &&
         !validNewPassword(String(data.password ?? data.new_password ?? ""))
       )
         throw Error("Use at least 12 characters and at most 72 UTF-8 bytes.");
@@ -295,14 +325,22 @@ function App() {
         go(view === "forgot-password" ? "reset-password" : "login");
         return;
       }
-      if (view === "register") await api("auth/register", "POST", data);
-      session(await api<Pair>("auth/login", "POST", data));
-      const { profile, cart } = await loadAccount();
-      setAdmin(profile.role === "admin");
-      setEmail(profile.email);
-      setCart(cart ?? empty);
-      go(profile.role === "admin" ? "admin" : after.current);
-      setToast("Signed in");
+      const creating = view === "signup" || view === "admin-signup";
+      const credentials = creating ? await createAccount(view, form) : data;
+      try {
+        session(await api<Pair>("auth/login", "POST", credentials));
+        const { profile, cart } = await loadAccount();
+        setAdmin(profile.role === "admin");
+        setEmail(profile.email);
+        setCart(cart ?? empty);
+        go(profile.role === "admin" ? "admin" : after.current, creating);
+        setToast("Signed in");
+      } catch (error) {
+        session(null);
+        if (!creating) throw error;
+        go("login", true);
+        throw Error("Account created. Please sign in to continue.");
+      }
     });
   };
   const toggle = (item: Product) => {
@@ -396,9 +434,10 @@ function App() {
       </div>
     </>
   );
+  const signingUp = view === "signup" || view === "admin-signup";
   const authTitle = {
     login: "Sign in",
-    register: "Create account",
+
     "forgot-password": "Send reset code",
     "reset-password": "Reset password",
   };
@@ -729,15 +768,112 @@ function App() {
               <Reviews key={p.id} id={p.id} logged={!!email} admin={admin} />
             )}
             <section className="stack narrow">
-              {view in authTitle && (
-                <form className="stack" onSubmit={auth}>
-                  <h2>{authTitle[view as keyof typeof authTitle]}</h2>
-                  {view === "register" && (
+              {signingUp && (
+                <form
+                  key={view}
+                  method="post"
+                  className="stack join"
+                  onSubmit={auth}
+                >
+                  <div>
+                    <span className="join-tag">
+                      {view === "signup" ? "CUSTOMER" : "INVITATION ONLY"}
+                    </span>
+                    <h1>
+                      {view === "signup"
+                        ? "Create your account"
+                        : "Create an admin account"}
+                    </h1>
                     <p>
-                      Portfolio demo. Use a fictional email and a unique test
-                      password. Data may be reset.
+                      {view === "signup"
+                        ? "Save your cart and track your orders."
+                        : "Use the private invite code from your store owner."}
                     </p>
+                  </div>
+                  <label>
+                    Email address
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      name="email"
+                      required
+                      maxLength={254}
+                    />
+                  </label>
+                  <label>
+                    Password
+                    <input
+                      type="password"
+                      name="password"
+                      required
+                      autoComplete="new-password"
+                      aria-describedby="password-hint"
+                    />
+                    <small id="password-hint">
+                      At least 12 characters, up to 72 UTF-8 bytes.
+                    </small>
+                  </label>
+                  <label>
+                    Confirm password
+                    <input
+                      type="password"
+                      name="confirmation"
+                      required
+                      autoComplete="new-password"
+                    />
+                  </label>
+                  {view === "admin-signup" && (
+                    <label>
+                      Admin invite code
+                      <input
+                        type="password"
+                        name="invite_code"
+                        autoComplete="off"
+                        required
+                        maxLength={1024}
+                      />
+                    </label>
                   )}
+                  <small>
+                    Demo store · Use a fictional email and a unique test
+                    password.
+                  </small>
+                  <button className="primary" disabled={busy}>
+                    {busy
+                      ? "Creating account…"
+                      : view === "signup"
+                        ? "Create account"
+                        : "Create admin account"}{" "}
+                    <ArrowRight size={18} />
+                  </button>
+                  <div className="join-links">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => go("login")}
+                    >
+                      Sign in instead
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        go(view === "signup" ? "admin-signup" : "signup")
+                      }
+                    >
+                      {view === "signup" ? "Admin signup" : "Customer signup"}
+                    </button>
+                  </div>
+                </form>
+              )}
+              {view in authTitle && (
+                <form
+                  key={view}
+                  method="post"
+                  className="stack"
+                  onSubmit={auth}
+                >
+                  <h2>{authTitle[view as keyof typeof authTitle]}</h2>
                   {view === "reset-password" ? (
                     <label>
                       Reset code
@@ -777,12 +913,17 @@ function App() {
                   )}
                   <button
                     type="button"
-                    onClick={() => go(view === "login" ? "register" : "login")}
+                    onClick={() => go(view === "login" ? "signup" : "login")}
                   >
                     {view === "login"
                       ? "Create an account"
                       : "Return to sign in"}
                   </button>
+                  {view === "login" && (
+                    <button type="button" onClick={() => go("admin-signup")}>
+                      Admin signup
+                    </button>
+                  )}
                 </form>
               )}
               {view === "account" && (

@@ -32,3 +32,14 @@ Baseline [2cacd08](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/tree/2ca
 | Frontend | [Account loading](../frontend/api.ts) skips the cart for admins. [Storefront](../frontend/main.tsx) opens the dashboard for admins. | [only customer sessions fetch a personal cart](../frontend/api.test.mjs) |
 
 The route matrix exercises 401 without credentials and 403 for the wrong role, plus promotion and demotion with the same JWT. The public catalog and review listing stay readable. Stripe webhooks retain their own signature checks. Dedicated role-specific sign-in pages are tracked separately in Step 5.
+
+### Step 4 · Customer and admin signup
+
+[Storefront forms](../frontend/main.tsx) at /signup and /admin/signup use [separate request payloads](../frontend/api.ts). Both paths support refresh through [FastAPI](../app/hosted.py) and [Nginx](../frontend/nginx.conf). Admin invitations are checked on the server. The browser sends the invite only to the admin registration endpoint.
+
+- [API client tests](../frontend/api.test.mjs) check paths, confirmation, invite errors and which fields leave the browser.
+- [Browser tests](../frontend/signup.browser.mjs) exercise both pages on an isolated store, including navigation, denied invites and successful dashboard or customer access.
+- [Hosted router tests](../tests/test_hosted.py) check deep links with and without trailing slashes and preserve API 404s.
+- [Backend auth tests](../tests/test_auth.py) cover role assignment, invite handling and password rules.
+
+Both pages currently use the shared sign-in endpoint after signup. Separate sign-in pages and signup verification remain Steps 5 and 6.

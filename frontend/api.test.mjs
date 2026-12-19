@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  createAccount,
+  signupPage,
   loadAccount,
   api,
   money,
@@ -99,4 +101,81 @@ test("only customer sessions fetch a personal cart", async (t) => {
   assert.deepEqual((await loadAccount()).cart, cart);
   assert.deepEqual(calls.slice(1), ["/api/v1/auth/me", "/api/v1/cart"]);
   session(null);
+});
+
+test("signup routes resolve independently of API and unknown paths", () => {
+  assert.equal(signupPage("/signup"), "signup");
+  assert.equal(signupPage("/admin/signup/"), "admin-signup");
+  assert.equal(signupPage("/api/v1/admin/signup"), null);
+  assert.equal(signupPage("/"), null);
+});
+
+function signupForm() {
+  const form = new FormData();
+  form.set("email", " shopper@example.com ");
+  form.set("password", "local-demo-only");
+  form.set("confirmation", "local-demo-only");
+  return form;
+}
+
+test("customer signup cannot send role, confirmation or invite fields", async (t) => {
+  const form = signupForm();
+  form.set("role", "admin");
+  form.set("invite_code", "ignored");
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ role: "customer" }, { status: 201 }),
+  );
+  const credentials = await createAccount("signup", form);
+  assert.deepEqual(credentials, {
+    email: "shopper@example.com",
+    password: "local-demo-only",
+  });
+  const [url, request] = post.mock.calls[0].arguments;
+  assert.equal(url, "/api/v1/auth/register");
+  assert.equal(request.method, "POST");
+  assert.deepEqual(JSON.parse(request.body), credentials);
+});
+
+test("invite is confined to admin signup and never passed into login", async (t) => {
+  const form = signupForm();
+  const invite = crypto.randomUUID();
+  form.set("invite_code", invite);
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ role: "admin" }, { status: 201 }),
+  );
+  const credentials = await createAccount("admin-signup", form);
+  const [url, request] = post.mock.calls[0].arguments;
+  assert.equal(url, "/api/v1/admin/signup");
+  assert.equal(request.method, "POST");
+  assert.deepEqual(credentials, {
+    email: "shopper@example.com",
+    password: "local-demo-only",
+  });
+  assert.deepEqual(JSON.parse(request.body), {
+    ...credentials,
+    invite_code: invite,
+  });
+});
+
+test("signup rejects invalid data locally and surfaces a denied invite", async (t) => {
+  const form = signupForm();
+  const post = t.mock.method(globalThis, "fetch", async () =>
+    Response.json(
+      { error: { message: "Invalid invite code" } },
+      { status: 403 },
+    ),
+  );
+  await assert.rejects(createAccount("admin-signup", form), /invite code/);
+  form.set("confirmation", "mismatch");
+  await assert.rejects(createAccount("signup", form), /do not match/);
+  form.set("password", "short");
+  await assert.rejects(createAccount("signup", form), /12 characters/);
+  assert.equal(post.mock.callCount(), 0);
+  const invalid = signupForm();
+  invalid.set("invite_code", crypto.randomUUID());
+  await assert.rejects(
+    createAccount("admin-signup", invalid),
+    /Invalid invite code/,
+  );
+  assert.equal(post.mock.callCount(), 1);
 });

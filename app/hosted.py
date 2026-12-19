@@ -11,6 +11,7 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
 
@@ -85,6 +86,15 @@ def build_app(public: Path) -> FastAPI:
 
     app.router.lifespan_context = _lifespan
     app.middleware("http")(headers)
+
+    @app.get("/signup/", include_in_schema=False)
+    @app.get("/admin/signup/", include_in_schema=False)
+    @app.get("/signup", include_in_schema=False)
+    @app.get("/admin/signup", include_in_schema=False)
+    def signup_page() -> FileResponse:
+        """Serve only the known browser routes without shadowing API errors."""
+        return FileResponse(public / "index.html")
+
     app.mount("/", StaticFiles(directory=public, html=True))
     return app
 

@@ -105,3 +105,32 @@ export async function api<T>(
     throw Error(data?.error?.message || "The shop is temporarily unavailable.");
   return data;
 }
+
+export type SignupPage = "signup" | "admin-signup";
+
+export function signupPage(path: string): SignupPage | null {
+  const route = path.replace(/\/$/, "");
+  return route === "/signup"
+    ? "signup"
+    : route === "/admin/signup"
+      ? "admin-signup"
+      : null;
+}
+
+export async function createAccount(page: SignupPage, form: FormData) {
+  const email = String(form.get("email") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+  if (!validNewPassword(password))
+    throw Error("Use at least 12 characters and at most 72 UTF-8 bytes.");
+  if (password !== form.get("confirmation"))
+    throw Error("Passwords do not match.");
+  const credentials = { email, password };
+  if (page === "admin-signup") {
+    const invite_code = String(form.get("invite_code") ?? "").trim();
+    if (!invite_code) throw Error("Enter your admin invite code.");
+    await api("admin/signup", "POST", { ...credentials, invite_code }, false);
+  } else {
+    await api("auth/register", "POST", credentials, false);
+  }
+  return credentials;
+}

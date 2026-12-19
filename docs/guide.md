@@ -48,6 +48,12 @@ In Swagger, GET /api/v1/auth/me should work for either account. GET /api/v1/cart
 
 Run `docker compose exec api python -m pytest tests/test_auth.py -k roles -q` and `npm --prefix frontend test`. See the [route matrix](auth-audit.md#step-3--role-dependencies).
 
+### Step 4 · Signup pages
+
+Open [customer signup](http://localhost:5173/signup) or [admin signup](http://localhost:5173/admin/signup). Reload either page to verify direct routing. Mismatched passwords should stop submission. Switch forms to clear sensitive fields. Set ADMIN_SECRET_KEY as described in the README to test a valid admin invitation. Use separate email addresses for each role.
+
+Run `npm --prefix frontend test` for form validation and payload tests. The hosted-smoke CI job runs `node frontend/signup.browser.mjs` against its disposable stack on port 10000. It creates temporary users with generated passwords and a fresh admin invite. Keep these tests separate from live customer data.
+
 ### Session design
 
 Access lasts up to 15 minutes. Refresh rotation keeps the original seven-day deadline. A database lookup enables immediate revocation and role changes. PostgreSQL locks the account before changing grants. Replaying a signed spent refresh token invalidates that session, so clients should serialize refresh requests. Only token digests are stored. Reset codes expire after 15 minutes. Resetting invalidates all devices.
