@@ -70,7 +70,7 @@ def confirm(cid: int) -> None:
         msg = EmailMessage()
         msg["From"] = "orders@shopsphere.test"
         msg["To"] = email
-        msg["Subject"] = f"SUMEET KI DUNKAN order #{order.id} confirmed"
+        msg["Subject"] = f"SUMEET KI DUKAAN order #{order.id} confirmed"
         msg["Message-ID"] = f"<order-{order.id}@shopsphere.test>"
         msg.set_content(
             f"Thank you for your order! We received {order.currency} {order.total_cents//100}.{order.total_cents%100:02d} for order #{order.id}."

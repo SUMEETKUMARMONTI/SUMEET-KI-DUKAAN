@@ -39,7 +39,7 @@ def test_hosted_settings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_hosted_storefront(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Check static mounting, route priority and browser headers without a worker."""
-    (tmp_path / "index.html").write_text("SUMEET KI DUNKAN")
+    (tmp_path / "index.html").write_text("SUMEET KI DUKAAN")
     stub = FastAPI()
 
     @stub.get("/api/sample")
@@ -48,7 +48,7 @@ def test_hosted_storefront(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
 
     monkeypatch.setattr(main, "app", stub)
     client = TestClient(build_app(tmp_path))
-    assert client.get("/").text == "SUMEET KI DUNKAN"
+    assert client.get("/").text == "SUMEET KI DUKAAN"
     response = client.get("/api/sample")
     assert response.json() == {"ok": True}
     assert response.headers["cache-control"] == "no-store"

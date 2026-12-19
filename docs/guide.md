@@ -1,4 +1,4 @@
-# SUMEET KI DUNKAN developer guide
+# SUMEET KI DUKAAN developer guide
 
 Run commands from the repository root unless specified otherwise.
 

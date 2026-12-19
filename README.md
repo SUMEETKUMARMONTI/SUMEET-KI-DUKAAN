@@ -1,4 +1,4 @@
-# SUMEET KI DUNKAN
+# SUMEET KI DUKAAN
 
 **Built by Sumeet Kumar Monti** · Python & FastAPI Developer · Data Science · Technical Trainer
 
@@ -6,9 +6,9 @@
 
 [Live storefront](https://shopsphere-monti.onrender.com) · [Interactive API](https://shopsphere-monti.onrender.com/docs) · [CI results](https://github.com/SUMEETKUMARMONTI/ShopSphere/actions) · [Developer guide](docs/guide.md)
 
-SUMEET KI DUNKAN is a full-stack store built around a checkout problem. When two customers try to buy the last speaker, only one should get an order. The other should keep their cart. A PostgreSQL concurrency test checks both outcomes.
+SUMEET KI DUKAAN is a full-stack store built around a checkout problem. When two customers try to buy the last speaker, only one should get an order. The other should keep their cart. A PostgreSQL concurrency test checks both outcomes.
 
-![SUMEET KI DUNKAN storefront, Audio category and Pebble Pocket Speaker details](docs/demo.gif)
+![SUMEET KI DUKAAN storefront, Audio category and Pebble Pocket Speaker details](docs/demo.gif)
 
 **Try it** — Select **Shop audio**, open **Pebble Pocket Speaker** and check its stock and reviews. The [free Render service](https://render.com/docs/free) can take about a minute to wake up. Its database expires after 30 days. Use fictional details. Stripe test payments and email delivery are disabled on the public instance.
 

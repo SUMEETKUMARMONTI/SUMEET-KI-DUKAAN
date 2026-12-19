@@ -399,7 +399,7 @@ function App() {
         <div className="wrap bar">
           <button className="brand" onClick={home}>
             <Orbit />
-            SUMEET KI DUNKAN
+            SUMEET KI DUKAAN
           </button>
           <form
             className="search"
@@ -463,23 +463,46 @@ function App() {
               !f.in_stock &&
               !f.min_price &&
               !f.max_price && (
-                <section className="hero">
-                  <div className="art" />
-                  <div className="copy">
-                    <small>THE AUDIO EDIT</small>
-                    <h1>
-                      Find your
-                      <br />
-                      sound.
-                    </h1>
-                    <button
-                      className="primary"
-                      onClick={() => browse({ ...initial, category: "audio" })}
-                    >
-                      Shop audio <ArrowRight size={18} />
-                    </button>
-                  </div>
-                </section>
+                <>
+                  <aside
+                    className="welcome"
+                    aria-label="A welcome from Sumeet Kumar Monti"
+                  >
+                    <span className="portrait">
+                      <img
+                        src="/sumeet.png"
+                        alt="Sumeet Kumar Monti"
+                        width="720"
+                        height="720"
+                      />
+                    </span>
+                    <div>
+                      <strong lang="hi-Latn">
+                        Hamari dukaan mein aapka swagat hai! 🙏
+                      </strong>
+                      <p>For us, every customer is like God. ❤️</p>
+                    </div>
+                  </aside>
+                  <section className="hero">
+                    <div className="art" />
+                    <div className="copy">
+                      <small>THE AUDIO EDIT</small>
+                      <h1>
+                        Find your
+                        <br />
+                        sound.
+                      </h1>
+                      <button
+                        className="primary"
+                        onClick={() =>
+                          browse({ ...initial, category: "audio" })
+                        }
+                      >
+                        Shop audio <ArrowRight size={18} />
+                      </button>
+                    </div>
+                  </section>
+                </>
               )}
             <section ref={grid} className="catalog">
               <div className="row">
@@ -932,7 +955,7 @@ function App() {
             © {new Date().getFullYear()} Sumeet Kumar Monti. All rights
             reserved.
           </span>
-          <span>SUMEET KI DUNKAN · INR · Demo store</span>
+          <span>SUMEET KI DUKAAN · INR · Demo store</span>
         </div>
       </footer>
     </>
