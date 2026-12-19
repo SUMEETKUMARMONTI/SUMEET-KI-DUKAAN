@@ -66,6 +66,14 @@ class Settings(BaseSettings):
             and (self.production or self.smtp_user)
         ):
             raise ValueError("Authenticated and production SMTP require STARTTLS")
+        if self.smtp_host.strip().lower() == "smtp-relay.brevo.com" and (
+            not self.smtp_user.strip()
+            or not self.email_from
+            or not self.email_from.strip()
+        ):
+            raise ValueError(
+                "Brevo requires SMTP_USER, SMTP_PASSWORD and verified EMAIL_FROM"
+            )
         if self.resend_api_key and not self.email_from:
             raise ValueError("Resend requires EMAIL_FROM")
         if self.shop_hosted:

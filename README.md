@@ -61,6 +61,15 @@ Choose one profile in the root `.env` using [.env.example](.env.example). Both p
 | --- | --- | --- | --- | --- | --- |
 | [Mailtrap free sandbox](https://docs.mailtrap.io/email-sandbox/setup) | sandbox.smtp.mailtrap.io | 2525 | Sandbox inbox username | Sandbox inbox password | true |
 | [Gmail](https://support.google.com/accounts/answer/185833) | smtp.gmail.com | 587 | Full Gmail address | 16-character app password without spaces | true |
+| [Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP) | smtp-relay.brevo.com | 2525 | Brevo SMTP login | Brevo SMTP key | true |
+
+### Brevo for the hosted demo
+
+Verify a sender under [Brevo senders](https://app.brevo.com/senders) and confirm transactional sending is enabled. Set EMAIL_FROM to the verified address and use the SMTP login and key from the SMTP & API settings. A free mailbox may appear under a Brevo-managed domain. Send a test to your own inbox first and check both receipt and delivery logs. Never commit the key or put it in Vite settings.
+
+For an isolated local test, use the Brevo example in .env.example, stop any conflicting stack, then run `docker compose -p mailcheck up -d --build api storefront`. Use only your own test address at /signup and confirm the code completes verification. Keep the worker stopped during this check. Restore Mailpit before running the automated suite. Before enabling delivery on Render, review pending confirmations since starting the worker can dispatch queued receipts.
+
+### Local testing
 
 Mailtrap captures messages in its sandbox. Gmail delivers to real recipients. Enable Google 2-Step Verification and create an app password if your account supports it. Keep your regular password private. Use a test account you control.
 
