@@ -126,11 +126,9 @@ test("customer signup cannot send role, confirmation or invite fields", async (t
   const post = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ role: "customer" }, { status: 201 }),
   );
-  const credentials = await createAccount("signup", form);
-  assert.deepEqual(credentials, {
-    email: "shopper@example.com",
-    password: "local-demo-only",
-  });
+  const email = await createAccount("signup", form);
+  assert.equal(email, "shopper@example.com");
+  const credentials = { email, password: "local-demo-only" };
   const [url, request] = post.mock.calls[0].arguments;
   assert.equal(url, "/api/v1/auth/register");
   assert.equal(request.method, "POST");
@@ -144,14 +142,12 @@ test("invite is confined to admin signup and never passed into login", async (t)
   const post = t.mock.method(globalThis, "fetch", async () =>
     Response.json({ role: "admin" }, { status: 201 }),
   );
-  const credentials = await createAccount("admin-signup", form);
+  const email = await createAccount("admin-signup", form);
   const [url, request] = post.mock.calls[0].arguments;
   assert.equal(url, "/api/v1/admin/signup");
   assert.equal(request.method, "POST");
-  assert.deepEqual(credentials, {
-    email: "shopper@example.com",
-    password: "local-demo-only",
-  });
+  assert.equal(email, "shopper@example.com");
+  const credentials = { email, password: "local-demo-only" };
   assert.deepEqual(JSON.parse(request.body), {
     ...credentials,
     invite_code: invite,

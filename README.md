@@ -35,6 +35,10 @@ Open the [store](http://localhost:5173), [Swagger UI](http://localhost:8000/docs
 
 No payment keys are needed for browsing. See the [Stripe walkthrough](docs/guide.md#stripe-sandbox-walkthrough) for optional .env settings and the [admin guide](docs/guide.md#admin-dashboard-and-reviews) for local role setup.
 
+## Step 6 preview · Email verification
+
+This branch requires new customers and invited admins to verify their email before signing in. The public links below still run Step 5. Test locally with [Mailpit](http://localhost:8025) and the [verification walkthrough](docs/guide.md#step-6--signup-verification-on-the-feature-branch). Configure an outbound sender before rolling out this change.
+
 ## Sign in and sign up
 
 [Customer sign in](https://sumeet-ki-dukaan.onrender.com/login) returns shoppers to the store. [Admin sign in](https://sumeet-ki-dukaan.onrender.com/admin/login) opens the store dashboard. A valid password on the wrong page returns HTTP 403 without issuing tokens.
@@ -60,7 +64,7 @@ Choose one profile in the root `.env` using [.env.example](.env.example). Both p
 
 Mailtrap captures messages in its sandbox. Gmail delivers to real recipients. Enable Google 2-Step Verification and create an app password if your account supports it. Keep your regular password private. Use a test account you control.
 
-Run `docker compose up -d --build api worker` after changing settings. Register, then choose **Forgot password** and check the selected inbox. Compose defaults to Mailpit when SMTP_HOST is omitted. Explicitly set `SMTP_HOST=` and clear SMTP credentials to see the reset OTP in `docker compose logs -f api` in development only. Protect those logs. Production without a provider returns 503 for recovery and keeps receipts queued. Delivery failures never print codes.
+Run `docker compose up -d --build api worker` after changing settings. Register, then choose **Forgot password** and check the selected inbox. Compose defaults to Mailpit when SMTP_HOST is omitted. Explicitly set `SMTP_HOST=` and clear SMTP credentials to see signup and reset codes in `docker compose logs -f api` in development only. Protect those logs. Production without a provider returns 503 for signup and recovery and keeps receipts queued. Delivery failures never print codes.
 
 See the [authentication audit](docs/auth-audit.md) for the implementation and test matrix. New passwords use [bcrypt](https://pypi.org/project/bcrypt/) at cost 12. Legacy Argon2id accounts migrate after successful login when the password fits bcrypt. Longer passphrases keep their original hash until reset.
 
@@ -132,17 +136,21 @@ npm --prefix frontend run build
 
 The [deployment build](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/actions/runs/50348869178) passed 41 backend tests and 5 frontend tests with 93.50% backend coverage. CI enforces an 80% backend minimum. See [integration details](docs/guide.md#full-integration-run) and [deployment notes](docs/guide.md#render-portfolio-deployment).
 
-© 2026 Sumeet Kumar Monti. All rights reserved. Third-party dependencies and assets retain their respective licenses.
+## Integrated release checks
 
-
-## Step 8 · Admin panel on the feature branch
-
-Use a separate Compose project for this branch to keep its database independent from signup verification. Set ADMIN_SECRET_KEY as described under Step 3B, then run the following from the repository root after stopping any stack using the same ports.
+The integration branch combines signup verification with the customer and admin panels. It is separate from the live store. Use a fresh Compose project to test this branch after stopping any other stack using the same ports. Configure the admin invite as described in Step 3B and leave SMTP_HOST unset for [Mailpit](http://localhost:8025).
 
 ```sh
-docker compose -p admin8 up --build -d
-docker compose -p admin8 exec -T api python -m app.seed
-docker compose -p admin8 exec -T api python -m pytest -q tests/test_admin.py tests/test_auth.py tests/test_catalog.py tests/test_orders.py
+docker compose -p integrated up --build -d
+docker compose -p integrated exec -T api python -m app.seed
+docker compose -p integrated exec -T api alembic check
+docker compose -p integrated exec -T api python -m pytest -q
 ```
 
-Open [admin signup](http://localhost:5173/admin/signup) with your invite or [admin login](http://localhost:5173/admin/login). Use Categories to manage empty categories and Inventory to archive products. Customers lets you find a test account by email, block it and restore access. Reviews lets you hide or restore feedback. Hidden feedback is excluded from public ratings. See the [audit](docs/auth-audit.md) for test evidence.
+The default test command skips tests requiring dedicated PostgreSQL and Redis settings. [CI](.github/workflows/quality.yml) supplies both and runs the customer and admin browser journeys. Use [customer signup](http://localhost:5173/signup) and [admin signup](http://localhost:5173/admin/signup) with separate test accounts. Verify each address in Mailpit and sign in to the corresponding panel.
+
+Migration 0009 joins the two histories. Run the normal upgrade to head from either branch. Accounts predating OTP retain access, including existing panel users. This exemption does not establish mailbox ownership. Pending OTP accounts remain pending. Back up any persistent database before upgrading. Configure and validate a production sender before deployment. Without one, production signup and recovery return 503.
+
+Use Categories to manage empty categories and Inventory to archive products. Customers lets you find a test account by email, block it and restore access. Reviews lets you hide or restore feedback. Hidden feedback is excluded from public ratings. See the [audit](docs/auth-audit.md) for test evidence.
+
+© 2026 Sumeet Kumar Monti. All rights reserved. Third-party dependencies and assets retain their respective licenses.

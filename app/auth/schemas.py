@@ -38,6 +38,11 @@ class Profile(BaseModel):
     id: int
     email: str
     role: str
+    is_verified: bool
+
+
+class Verification(Account):
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
 Token = Annotated[str, Field(min_length=1, max_length=2048)]

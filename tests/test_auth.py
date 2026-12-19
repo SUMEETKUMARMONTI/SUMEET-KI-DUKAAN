@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, select, update
 from sqlalchemy.orm import Session
 
-from app.auth import router
+from app.auth import router, service
 from app.db import settings
 from app.main import app, get_session
 from app.models import AuthGrant, Base, User
@@ -33,14 +33,27 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
             yield db
 
     monkeypatch.setattr(router.cache, "eval", Mock(return_value=1))
+    monkeypatch.setattr(router, "send_signup", Mock())
     app.dependency_overrides[get_session] = session
     try:
         with TestClient(app) as c:
             assert c.post(root + "register", json=account).status_code == 201
+            _verify(c, account["email"])
             yield c
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def _verify(client: TestClient, email: str) -> None:
+    recipient, code = router.send_signup.call_args.args
+    assert recipient == email
+    assert (
+        client.post(
+            root + "verify-email", json={"email": email, "code": code}
+        ).status_code
+        == 204
+    )
 
 
 def _login(client: TestClient) -> dict[str, str]:
@@ -214,6 +227,7 @@ def test_bcrypt_policy(client: TestClient) -> None:
     for n, password in enumerate(("a" * 12, "🚀" * 18)):
         body = {"email": f"second{n}@example.com", "password": password}
         assert client.post(root + "register", json=body).status_code == 201
+        _verify(client, body["email"])
         _assert_bcrypt(body["email"], password)
         assert (
             client.post(
@@ -254,6 +268,16 @@ def test_legacy_password(client: TestClient, size: int) -> None:
 def test_route_roles(client: TestClient) -> None:
     """Exercise both role boundaries with a real session, including live role changes."""
     customer = [
+        ("GET", "customer"),
+        ("PUT", "customer/profile"),
+        ("PUT", "customer/password"),
+        ("POST", "customer/addresses"),
+        ("PUT", "customer/addresses/1"),
+        ("DELETE", "customer/addresses/1"),
+        ("GET", "customer/wishlist"),
+        ("PUT", "customer/wishlist/1"),
+        ("DELETE", "customer/wishlist/1"),
+        ("POST", "orders/1/cancel"),
         ("GET", "cart"),
         ("POST", "cart/items"),
         ("PUT", "cart/items/1"),
@@ -266,6 +290,10 @@ def test_route_roles(client: TestClient) -> None:
     ]
     admin = [
         ("GET", "auth/admin"),
+        ("GET", "admin/users"),
+        ("PUT", "admin/users/1"),
+        ("GET", "admin/reviews"),
+        ("PUT", "admin/reviews/1"),
         ("GET", "admin/dashboard"),
         ("GET", "admin/products"),
         ("GET", "admin/orders"),
@@ -322,6 +350,7 @@ def test_login_roles(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Non
         == 201
     )
 
+    _verify(client, admin["email"])
     for path, wrong_user in [(customer_path, admin), (admin_path, account)]:
         denied = client.post(path, json=wrong_user)
         assert denied.status_code == 403
@@ -345,6 +374,177 @@ def test_login_roles(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Non
         assert client.get(root + "me", headers=_headers(pair)).json()["role"] == role
     monkeypatch.setattr(router.cache, "eval", Mock(return_value=11))
     assert client.post(admin_path, json=admin).status_code == 429
+
+
+@pytest.mark.parametrize("admin", [False, True])
+def test_signup_otp(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, admin: bool
+) -> None:
+    """Only a fresh code unlocks either role. No code or token is returned."""
+    invite = token_urlsafe()
+    monkeypatch.setattr(settings, "admin_secret_key", SecretStr(invite))
+    monkeypatch.setattr(service.secrets, "randbelow", lambda n: 42)
+    email = "signup@example.com"
+    credentials = {**account, "email": email}
+    login = "/api/v1/admin/login" if admin else root + "login"
+    response = client.post(
+        "/api/v1/admin/signup" if admin else root + "register",
+        json={**credentials, **({"invite_code": invite} if admin else {})},
+    )
+    assert response.status_code == 201 and response.json()["is_verified"] is False
+    assert set(response.json()) == {"id", "email", "role", "is_verified"}
+    recipient, code = router.send_signup.call_args.args
+    assert recipient == email and code == "000042"
+    blocked = client.post(login, json=credentials)
+    assert (
+        blocked.status_code == 403
+        and blocked.headers["X-Verification-Required"] == "true"
+    )
+    assert (
+        client.post(
+            login, json={**credentials, "password": token_urlsafe()}
+        ).status_code
+        == 401
+    )
+    for db in app.dependency_overrides[get_session]():
+        user = db.scalars(select(User).where(User.email == email)).one()
+        assert (
+            user.otp_digest and len(user.otp_digest) == 64 and user.otp_digest != code
+        )
+        assert db.scalar(select(AuthGrant.id)) is None
+    endpoint = root + "verify-email"
+    body = {"email": email, "code": code}
+    for invalid in ["1234", "1234567", "abc123", 42]:
+        assert client.post(endpoint, json={**body, "code": invalid}).status_code == 422
+    assert client.post(endpoint, json=body).status_code == 204
+    assert client.post(endpoint, json=body).status_code == 400
+    pair = client.post(login, json=credentials).json()
+    assert client.get(root + "me", headers=_headers(pair)).json()["is_verified"]
+    for db in app.dependency_overrides[get_session]():
+        user = db.scalars(select(User).where(User.email == email)).one()
+        assert user.otp_digest is None and user.otp_sent_at is None
+
+
+def test_otp_limits(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Exercise exact TTL and cooldown boundaries, replacement and the fifth failure."""
+    now = 1_800_000_000
+    monkeypatch.setattr(service, "time", lambda: now)
+    email = "pending@example.com"
+    body = {"email": email}
+    assert client.post(root + "register", json={**account, **body}).status_code == 201
+    verify = root + "verify-email"
+    resend = root + "resend-otp"
+    old = router.send_signup.call_args.args[1]
+    now += 59
+    early = client.post(resend, json=body)
+    assert early.status_code == 429 and early.headers["retry-after"] == "1"
+    now += 1
+    assert client.post(resend, json=body).status_code == 202
+    fresh = router.send_signup.call_args.args[1]
+    assert old != fresh
+    for status in [400, 400, 400, 400, 429]:
+        assert client.post(verify, json={**body, "code": old}).status_code == status
+    assert client.post(verify, json={**body, "code": fresh}).status_code == 429
+    now += 60
+    assert client.post(resend, json=body).status_code == 202
+    fresh = router.send_signup.call_args.args[1]
+    now += 600
+    assert client.post(verify, json={**body, "code": fresh}).status_code == 410
+    assert client.post(resend, json=body).status_code == 202
+    now += 599
+    _verify(client, email)
+    router.send_signup.reset_mock()
+    for addr in [email, "absent@example.com"]:
+        assert client.post(resend, json={"email": addr}).status_code == 202
+    router.send_signup.assert_not_called()
+
+
+def test_otp_no_provider(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never create a pending user in production without a sender."""
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "smtp_host", "")
+    monkeypatch.setattr(settings, "resend_api_key", None)
+    body = {**account, "email": "unavailable@example.com"}
+    assert client.post(root + "register", json=body).status_code == 503
+    for db in app.dependency_overrides[get_session]():
+        assert db.scalar(select(User.id).where(User.email == body["email"])) is None
+
+
+def test_pending_recovery(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pending accounts cannot collect reset credentials before verification."""
+    send = Mock()
+    monkeypatch.setattr(router, "send_reset", send)
+    address = {"email": "pending@example.com"}
+    assert (
+        client.post(root + "register", json={**account, **address}).status_code == 201
+    )
+    forgot = root + "forgot-password"
+    pending = client.post(forgot, json=address)
+    assert pending.status_code == 202
+    assert (
+        pending.json()
+        == client.post(forgot, json={"email": "absent@example.com"}).json()
+    )
+    send.assert_not_called()
+    for db in app.dependency_overrides[get_session]():
+        assert db.scalar(select(AuthGrant.id)) is None
+    _verify(client, address["email"])
+    assert client.post(forgot, json=address).json() == pending.json()
+    send.assert_called_once()
+
+
+def test_otp_isolation(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bind codes to the recipient, preserve the attempt budget and handle a repeated draw."""
+    now = 1_800_000_000
+    monkeypatch.setattr(service, "time", lambda: now)
+    draws = iter([123, 456, 456])
+    monkeypatch.setattr(service.secrets, "randbelow", lambda n: next(draws))
+    a, b = "alpha@example.com", "beta@example.com"
+    for email in (a, b):
+        assert (
+            client.post(root + "register", json={**account, "email": email}).status_code
+            == 201
+        )
+    verify = root + "verify-email"
+    body = {"email": b, "code": "000123"}
+    assert client.post(verify, json={**body, "role": "admin"}).status_code == 422
+    assert client.post(verify, json=body).status_code == 400
+    assert (
+        client.post(root + "register", json={**account, "email": b}).status_code == 409
+    )
+    assert client.post(verify, json={**body, "email": a}).status_code == 204
+    for db in app.dependency_overrides[get_session]():
+        user = db.scalars(select(User).where(User.email == b)).one()
+        assert not user.is_verified and user.otp_attempts == 1
+    now += 60
+    response = client.post(root + "resend-otp", json={"email": b.upper()})
+    assert response.status_code == 202 and set(response.json()) == {"message"}
+    recipient, code = router.send_signup.call_args.args
+    assert recipient == b and code != "000456" and code not in response.text
+    for _ in range(4):
+        assert (
+            client.post(verify, json={"email": b, "code": "000456"}).status_code == 400
+        )
+    _verify(client, b)
+    for db in app.dependency_overrides[get_session]():
+        user = db.scalars(select(User).where(User.email == b)).one()
+        assert user.is_verified and user.otp_attempts == 0 and user.otp_digest is None
+
+
+def test_unverified_grants(client: TestClient) -> None:
+    """Check verification on protected reads and refresh even for preexisting grants."""
+    pair = _login(client)
+    for db in app.dependency_overrides[get_session]():
+        db.execute(update(User).values(is_verified=False))
+        db.commit()
+    for path in (root + "me", "/api/v1/cart", "/api/v1/admin/dashboard"):
+        assert client.get(path, headers=_headers(pair)).status_code == 401
+    assert (
+        client.post(
+            root + "refresh", json={"refresh_token": pair["refresh_token"]}
+        ).status_code
+        == 401
+    )
 
 
 def test_change_password(client: TestClient) -> None:

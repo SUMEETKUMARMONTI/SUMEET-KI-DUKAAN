@@ -27,6 +27,7 @@ import {
   type Product,
   type Cart,
   type Order,
+  ApiError,
   loadAccount,
   validNewPassword,
   createAccount,
@@ -37,6 +38,7 @@ import {
   type LoginPage,
 } from "./api";
 import Customer, { type Panel } from "./Customer";
+import VerifyEmail from "./VerifyEmail";
 import Payment from "./Payment";
 import Admin from "./Admin";
 import Reviews from "./Reviews";
@@ -47,6 +49,7 @@ type View =
   | "shop"
   | "detail"
   | LoginPage
+  | "verify-email"
   | SignupPage
   | "forgot-password"
   | "reset-password"
@@ -94,6 +97,11 @@ function Photo({ p, index = 0 }: { p: Product; index?: number }) {
   );
 }
 function App() {
+  const [verification, setVerification] = useState<{
+    email: string;
+    portal: LoginPage;
+    sentAt: number;
+  }>({ email: "", portal: "login", sentAt: 0 });
   const [admin, setAdmin] = useState(false);
   const [view, setView] = useState<View>(
       () => accountPage(location.pathname) ?? "shop",
@@ -150,15 +158,17 @@ function App() {
   }, []);
   useEffect(() => {
     const title =
-      view === "signup"
-        ? "Customer signup"
-        : view === "admin-signup"
-          ? "Admin signup"
-          : view === "login"
-            ? "Customer sign in"
-            : view === "admin-login"
-              ? "Admin sign in"
-              : "Everyday goods";
+      view === "verify-email"
+        ? "Verify email"
+        : view === "signup"
+          ? "Customer signup"
+          : view === "admin-signup"
+            ? "Admin signup"
+            : view === "login"
+              ? "Customer sign in"
+              : view === "admin-login"
+                ? "Admin sign in"
+                : "Everyday goods";
     document.title = "SUMEET KI DUKAAN · " + title;
   }, [view]);
   const run = async (fn: () => Promise<void>) => {
@@ -346,9 +356,16 @@ function App() {
         view === "admin-signup" || view === "admin-login"
           ? "admin-login"
           : "login";
-      const credentials = creating
-        ? await createAccount(view, form)
-        : { email: String(data.email), password: String(data.password) };
+      if (creating) {
+        const email = await createAccount(view, form);
+        setVerification({ email, portal, sentAt: Date.now() });
+        go("verify-email", true);
+        return;
+      }
+      const credentials = {
+        email: String(data.email).trim(),
+        password: String(data.password),
+      };
       try {
         session(await signIn(portal, credentials));
         const { profile, cart } = await loadAccount();
@@ -363,13 +380,16 @@ function App() {
         setAdmin(profile.role === "admin");
         setEmail(profile.email);
         setCart(cart ?? empty);
-        go(profile.role === "admin" ? "admin" : after.current, creating);
+        go(profile.role === "admin" ? "admin" : after.current, true);
         setToast("Signed in");
       } catch (error) {
         session(null);
-        if (!creating) throw error;
-        go(portal, true);
-        throw Error("Account created. Please sign in to continue.");
+        if (error instanceof ApiError && error.verificationRequired) {
+          setVerification({ email: credentials.email, portal, sentAt: 0 });
+          go("verify-email", true);
+          return;
+        }
+        throw error;
       }
     });
   };
@@ -816,6 +836,18 @@ function App() {
               <Reviews key={p.id} id={p.id} logged={!!email} admin={admin} />
             )}
             <section className="stack narrow">
+              {view === "verify-email" && (
+                <VerifyEmail
+                  initialEmail={verification.email}
+                  sentAt={verification.sentAt}
+                  onLogin={() => go(verification.portal, true)}
+                  onVerified={() => {
+                    go(verification.portal, true);
+                    setVerification({ email: "", portal: "login", sentAt: 0 });
+                    setToast("Email verified. Please sign in.");
+                  }}
+                />
+              )}
               {signingUp && (
                 <form
                   key={view}
@@ -883,8 +915,7 @@ function App() {
                     </label>
                   )}
                   <small>
-                    Demo store · Use a fictional email and a unique test
-                    password.
+                    Use an inbox you can access and a unique test password.
                   </small>
                   <button className="primary" disabled={busy}>
                     {busy

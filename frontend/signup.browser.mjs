@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
 
-// Use the disposable hosted smoke stack only. Never point this at a public store.
-const origin = "http://127.0.0.1:10000";
+// Use the disposable Compose stack only. Never point this at a public store.
+const origin = "http://127.0.0.1:5173";
 const code = process.env.ADMIN_SECRET_KEY;
 assert.ok(code, "The test stack must provide its ephemeral invite code");
 const browser = await chromium.launch({
@@ -52,12 +52,77 @@ try {
       await page.getByText("Invalid invite code", { exact: true }).waitFor();
       await field("invite_code").fill(code);
     }
+    await submit.click();
+    const first = page.getByLabel("Digit 1", { exact: true });
+    await first.waitFor();
+    assert.equal(page.url(), origin + "/verify-email");
+    assert.equal(await page.getByLabel(/^Digit [1-6]$/).count(), 6);
+    assert.equal(
+      await page.getByRole("button", { name: /Resend in/ }).isDisabled(),
+      true,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await btn("Verify email").click();
+    await page.getByText("Enter all six digits.").waitFor();
+
+    const otp = await readCode(email);
+    await btn("Return to sign in").click();
+    assert.equal(page.url(), origin + (admin ? "/admin/login" : "/login"));
+    await field("email").fill(email);
+    await field("password").fill(password);
+    await btn("Sign in").click();
+    await first.waitFor();
+    assert.equal(page.url(), origin + "/verify-email");
+    assert.equal(await field("password").count(), 0);
+    await btn("Resend code").click();
+    await page
+      .getByText("Please wait before requesting another code.")
+      .waitFor();
+    assert.ok(
+      await page.getByRole("button", { name: /Resend in/ }).isDisabled(),
+    );
+    await first.focus();
+    await page.keyboard.insertText(
+      String((Number(otp) + 1) % 1000000).padStart(6, "0"),
+    );
+    await btn("Verify email").click();
+    await page.getByText("Incorrect verification code.").waitFor();
+    await first.focus();
+    if (admin) {
+      await first.evaluate((node, value) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", value);
+        node.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, otp);
+    } else {
+      assert.equal(await first.inputValue(), "");
+      await page.keyboard.type(otp[0]);
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type(otp);
+    }
+    await btn("Verify email").click();
+    await page
+      .getByText("Email verified. Please sign in.", { exact: true })
+      .waitFor();
+    console.log("Verified six digits via Mailpit");
+    await field("email").fill(email);
+    await field("password").fill(password);
     const login = page.waitForRequest(
       (r) =>
         r.url() ===
         origin + (admin ? "/api/v1/admin/login" : "/api/v1/auth/login"),
     );
-    await submit.click();
+    await btn("Sign in").click();
     const payload = (await login).postDataJSON();
     assert.deepEqual(Object.keys(payload).sort(), ["email", "password"]);
     await page.getByText("Signed in", { exact: true }).waitFor();
@@ -196,4 +261,24 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+async function readCode(email) {
+  const inbox = "http://127.0.0.1:8025/api/v1";
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const list = await (await fetch(inbox + "/messages")).json();
+    const message = list.messages.find((m) =>
+      m.To.some((recipient) => recipient.Address === email),
+    );
+    if (message) {
+      const detail = await (
+        await fetch(inbox + "/message/" + message.ID)
+      ).json();
+      const digits = detail.Text.match(/signup code is ([0-9]{6})/);
+      assert.ok(digits, "No six-digit signup code in the test inbox");
+      return digits[1];
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw Error("No verification message reached the test inbox");
 }

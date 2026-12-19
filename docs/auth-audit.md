@@ -16,6 +16,8 @@ Baseline [2cacd08](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/tree/2ca
 
 ## Remediation record
 
+The integrated branch includes steps 1 through 9. Production remains on Step 5. [Migration 0009](../migrations/versions/0009_integrated_auth.py) joins 0006 and 0008. [Upgrade tests](../tests/test_integrated_migrations.py) exercise 0005, 0006, 0007 and 0008 and repeat the upgrade. [Role tests](../tests/test_auth.py) cover customer and admin endpoints, including the new panel routes. [Browser tests](../frontend/signup.browser.mjs) verify both signup flows with Mailpit before exercising their panels.
+
 ### Step 1
 
 [Password validation](../app/auth/schemas.py), [hashing and verification](../app/auth/service.py) and [frontend validation](../frontend/api.ts) enforce a 12-character minimum and 72 UTF-8 byte maximum on new passwords. Existing Argon2id passwords remain usable. See [test_auth.py](../tests/test_auth.py) for test_bcrypt_policy, test_legacy_password, test_reset and test_invite, and [api.test.mjs](../frontend/api.test.mjs) for the browser policy test.
@@ -50,9 +52,15 @@ The route matrix exercises 401 without credentials and 403 for the wrong role, p
 - [Browser checks](../frontend/signup.browser.mjs) cover wrong-role forms, cleared passwords on page switch, recovery navigation and correct destinations.
 - [API client tests](../frontend/api.test.mjs) check the request fields. [Hosted tests](../tests/test_hosted.py) cover direct links.
 
-### Step 7 � Customer panel (feature branch only)
+### Step 6 · Signup email verification
 
-This branch starts from Step 5. Signup OTP remains on a separate branch. Use separate Compose projects for these branches because their migrations have different heads. Reconcile the heads before combining them.
+[User state](../app/models.py) and [migration 0006](../migrations/versions/0006_signup_verification.py) support pending signups. [Server checks](../app/auth/service.py) enforce single-use hashed codes, 10-minute expiry, five attempts, a 60-second resend cooldown, and login and token restrictions. [Delivery](../app/auth/router.py) uses the configured email provider or development console. The [six-box form](../frontend/VerifyEmail.tsx) supports keyboard input, paste and auto-advance.
+
+See [test_signup_otp, test_otp_limits and test_otp_no_provider](../tests/test_auth.py) and the [Mailpit browser flow](../frontend/signup.browser.mjs). This branch does not enable verification on the public deployment.
+
+
+### Step 7 · Customer panel
+
 
 | Customer feature | Status | Implementation | Test |
 | --- | --- | --- | --- |
@@ -65,9 +73,8 @@ This branch starts from Step 5. Signup OTP remains on a separate branch. Use sep
 Use the README setup commands with the Compose project name customer7. Sign up, open Account, save a display name and fictional address, then save a product with the heart button. Sign out and back in, open Wishlist and check out using the saved address. Cancel before paying and check Order history. Changing the password ends every active session.
 
 
-### Step 8 · Admin panel (feature branch only)
+### Step 8 · Admin panel
 
-Based on Step 7. The separate OTP branch is still pending email setup.
 
 | Feature | Status | Implementation | Tests |
 | --- | --- | --- | --- |
@@ -78,3 +85,19 @@ Based on Step 7. The separate OTP branch is still pending email setup.
 | Hide and restore reviews, recalculate public ratings | Done | [Management.tsx](../frontend/Management.tsx), [public listing](../app/reviews/repository.py) | [test_moderation](../tests/test_admin.py) |
 
 Blocking a customer revokes all sessions and recovery grants. Unblocking requires a new login. Admin accounts cannot be targeted. Hidden reviews remain in the author's private history and can be restored without losing their verified purchase association.
+
+### Step 9 · Signup verification test audit
+
+
+| Requirement | Branch status | Implementation | Direct evidence |
+| --- | --- | --- | --- |
+| Pending status, six digits including leading zeros, digest storage, no tokens or OTP in responses | Done | [model](../app/models.py), [issuance](../app/auth/service.py) | [test_signup_otp](../tests/test_auth.py) for both roles |
+| Correct, invalid, malformed, reused and cross-account codes | Done | [validation](../app/auth/schemas.py), [verification](../app/auth/service.py) | [test_signup_otp, test_otp_isolation](../tests/test_auth.py) |
+| Expiry, five failures, correct fifth guess, replacement and 60-second cooldown | Done | [service](../app/auth/service.py) | [test_otp_limits, test_otp_isolation](../tests/test_auth.py) cover 59/60 and 599/600 seconds |
+| Simultaneous verification, wrong guesses and resends | Done | [account row lock](../app/auth/repository.py) | [test_otp_race](../tests/test_otp_concurrency.py) using PostgreSQL |
+| Pending login, refresh, recovery and protected routes | Done | [auth service](../app/auth/service.py) | [test_signup_otp, test_unverified_grants, test_pending_recovery](../tests/test_auth.py) |
+| Role isolation and session revocation | Done | [role dependencies](../app/auth/router.py) | [test_route_roles, test_login_roles, test_rotation, test_logout, test_reset](../tests/test_auth.py) |
+| Rate limits, development console and delivery failure | Done | [auth router](../app/auth/router.py) | [test_local_quota, test_redis_quota, test_signup_delivery](../tests/test_security.py), [test_otp_no_provider](../tests/test_auth.py) |
+| Six boxes, paste, backspace, error recovery, early resend, pending login redirect and verified login | Done | [verification form](../frontend/VerifyEmail.tsx), [routing](../frontend/main.tsx) | [customer and admin Mailpit browser journeys](../frontend/signup.browser.mjs) |
+
+Run the integration job in [quality.yml](../.github/workflows/quality.yml) for isolated PostgreSQL, Redis and Mailpit. Production email setup is pending. The browser test uses local inboxes exclusively.

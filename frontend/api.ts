@@ -55,6 +55,18 @@ export const session = (pair: Pair | null) => {
 };
 export const current = () => tokens;
 let refreshing: Promise<void> | undefined;
+export class ApiError extends Error {
+  readonly verificationRequired: boolean;
+  readonly retryAfter: number;
+  constructor(message: string, response: Response) {
+    super(message);
+    this.verificationRequired =
+      response.status === 403 &&
+      response.headers.get("X-Verification-Required") === "true";
+    this.retryAfter = Number(response.headers.get("Retry-After")) || 0;
+  }
+}
+
 export async function api<T>(
   path: string,
   method = "GET",
@@ -102,7 +114,10 @@ export async function api<T>(
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok)
-    throw Error(data?.error?.message || "The shop is temporarily unavailable.");
+    throw new ApiError(
+      data?.error?.message || "The shop is temporarily unavailable.",
+      res,
+    );
   return data;
 }
 
@@ -110,16 +125,17 @@ export type SignupPage = "signup" | "admin-signup";
 
 export type LoginPage = "login" | "admin-login";
 export const accountPaths = {
+  "verify-email": "/verify-email",
   signup: "/signup",
   "admin-signup": "/admin/signup",
   login: "/login",
   "admin-login": "/admin/login",
 } as const;
 
-export function accountPage(path: string): SignupPage | LoginPage | null {
+export function accountPage(path: string): keyof typeof accountPaths | null {
   const route = path.replace(/\/$/, "");
   return (
-    (Object.keys(accountPaths) as (SignupPage | LoginPage)[]).find(
+    (Object.keys(accountPaths) as (keyof typeof accountPaths)[]).find(
       (page) => accountPaths[page] === route,
     ) ?? null
   );
@@ -153,5 +169,5 @@ export async function createAccount(page: SignupPage, form: FormData) {
   } else {
     await api("auth/register", "POST", credentials, false);
   }
-  return credentials;
+  return email;
 }

@@ -1,3 +1,4 @@
+import hmac
 import logging
 import secrets
 from hashlib import sha256
@@ -26,6 +27,7 @@ from .schemas import (
     Profile,
     Reset,
     Signup,
+    Verification,
 )
 
 legacy_hasher = PasswordHasher()
@@ -96,6 +98,7 @@ def authenticate(db: Session, token: str, kind: str) -> tuple[User, AuthGrant]:
     if (
         not user
         or user.blocked
+        or not user.is_verified
         or not g
         or g.user_id != user.id
         or g.expires_at <= time()
@@ -110,12 +113,12 @@ def authenticate(db: Session, token: str, kind: str) -> tuple[User, AuthGrant]:
     return user, g
 
 
-def register(db: Session, body: Signup) -> Profile:
+def register(db: Session, body: Signup) -> tuple[Profile, str]:
     """Keep public registration customer-only."""
     return _create_account(db, body, "customer")
 
 
-def register_admin(db: Session, body: AdminSignup) -> Profile:
+def register_admin(db: Session, body: AdminSignup) -> tuple[Profile, str]:
     """Validate the private invite before looking up or hashing an account."""
     key = settings.admin_secret_key
     if not key:
@@ -130,7 +133,8 @@ def register_admin(db: Session, body: AdminSignup) -> Profile:
     return _create_account(db, body, "admin")
 
 
-def _create_account(db: Session, body: Signup, role: str) -> Profile:
+def _create_account(db: Session, body: Signup, role: str) -> tuple[Profile, str]:
+    _require_delivery()
     user = User(
         email=body.email.lower(),
         password_hash=_hash(body.password.get_secret_value()),
@@ -138,9 +142,10 @@ def _create_account(db: Session, body: Signup, role: str) -> Profile:
     )
     try:
         repo.save(db, user)
+        code = _issue_code(user)
         result = Profile.model_validate(user)
         db.commit()
-        return result
+        return result, code
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(409, "Email already registered") from exc
@@ -181,6 +186,12 @@ def login(
         raise HTTPException(403, "Account suspended. Contact the store.")
     if user.role != role:
         raise HTTPException(403, "Use the other sign-in page for this account.")
+    if not user.is_verified:
+        raise HTTPException(
+            403,
+            "Verify your email before signing in.",
+            headers={"X-Verification-Required": "true"},
+        )
     if user.password_hash.startswith("$argon2id$") and len(password.encode()) <= 72:
         user.password_hash = _hash(password)
     return _issue(db, _new(db, user, "refresh", _week))
@@ -200,7 +211,7 @@ def logout(db: Session, token: str) -> None:
 def request_reset(db: Session, email: str) -> str | None:
     """Replace previous reset grants and return a token only to the mailer."""
     user = repo.by_email(db, email)
-    if not user or user.blocked:
+    if not user or user.blocked or not user.is_verified:
         return None
     repo.revoke(db, user.id, "reset")
     g = _new(db, user, "reset", 900)
@@ -229,4 +240,73 @@ def change_password(db: Session, uid: int, body: ChangePassword) -> None:
         raise HTTPException(422, "Choose a different password")
     user.password_hash = _hash(new)
     repo.revoke(db, uid)
+    db.commit()
+
+
+OTP_TTL = 600
+RESEND_DELAY = 60
+MAX_ATTEMPTS = 5
+
+
+def _require_delivery() -> None:
+    if settings.production and not settings.mail_enabled:
+        raise HTTPException(503, "Email verification is unavailable. Please try later.")
+
+
+def _code_digest(user: User, code: str) -> str:
+    payload = f"signup:{user.id}:{user.otp_sent_at}:{code}".encode()
+    return hmac.digest(
+        settings.jwt_secret.get_secret_value().encode(), payload, "sha256"
+    ).hex()
+
+
+def _issue_code(user: User) -> str:
+    code = f"{secrets.randbelow(1000000):06d}"
+    if user.otp_digest and compare_digest(user.otp_digest, _code_digest(user, code)):
+        code = f"{(int(code)+1)%1000000:06d}"
+    user.otp_sent_at = int(time())
+    user.otp_attempts = 0
+    user.otp_digest = _code_digest(user, code)
+    return code
+
+
+def resend_code(db: Session, email: str) -> str | None:
+    """Replace a pending code under the same account lock as verification."""
+    _require_delivery()
+    user = repo.by_email(db, email)
+    if not user or user.is_verified:
+        return None
+    remaining = (user.otp_sent_at or 0) + RESEND_DELAY - int(time())
+    if remaining > 0:
+        raise HTTPException(
+            429,
+            "Please wait before requesting another code.",
+            headers={"Retry-After": str(remaining)},
+        )
+    code = _issue_code(user)
+    db.commit()
+    return code
+
+
+def verify_email(db: Session, body: Verification) -> None:
+    """Consume a single code and commit each failed attempt under the user lock."""
+    user = repo.by_email(db, body.email)
+    if not user or user.is_verified or not user.otp_digest or user.otp_sent_at is None:
+        raise HTTPException(400, "Invalid or already used code.")
+    if int(time()) >= user.otp_sent_at + OTP_TTL:
+        raise HTTPException(410, "Code expired. Request a new code.")
+    exhausted = HTTPException(429, "Too many incorrect attempts. Request a new code.")
+    if user.otp_attempts >= MAX_ATTEMPTS:
+        raise exhausted
+    if not compare_digest(user.otp_digest, _code_digest(user, body.code)):
+        user.otp_attempts += 1
+        locked = user.otp_attempts >= MAX_ATTEMPTS
+        db.commit()
+        if locked:
+            raise exhausted
+        raise HTTPException(400, "Incorrect verification code.")
+    user.is_verified = True
+    user.otp_digest = None
+    user.otp_sent_at = None
+    user.otp_attempts = 0
     db.commit()

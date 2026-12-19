@@ -748,3 +748,27 @@ main {
 .customer [role="alert"] {
   color: #a52020;
 }
+
+.join fieldset {
+  min-width: 0;
+}
+.otp-digits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(4px, 1.8vw, 10px);
+}
+.otp-digits input {
+  min-width: 0;
+  text-align: center;
+  padding: 12px 0;
+  font-size: clamp(18px, 5vw, 26px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.join .otp-error {
+  color: #a12516;
+}
+.join-links button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
