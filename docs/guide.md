@@ -231,7 +231,7 @@ Coverage catches untested paths while explicit assertions verify the outcomes. T
 
 ## Render portfolio deployment
 
-[Launch the Blueprint](https://render.com/deploy?repo=https://github.com/SUMEETKUMARMONTI/ShopSphere) from this repository. Review all three free plans and the region before applying. Keep the database and Key Value private. The Blueprint generates the JWT secret and connects the internal URLs. Automatic deploys follow passing checks. Use one web instance only.
+[Launch the Blueprint](https://render.com/deploy?repo=https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN) from this repository. Review all three free plans and the region before applying. Keep the database and Key Value private. The Blueprint generates the JWT secret and connects the internal URLs. Automatic deploys follow passing checks. Use one web instance only.
 
 - Dockerfile.render compiles the React app, installs only runtime dependencies and serves static files and FastAPI on the same origin. Render terminates HTTPS. Startup applies migrations and adds missing seed products. Check /health, /docs and /api/v1/products on the assigned domain.
 - The demo runs one Celery solo worker with a 30-second dispatcher inside the web service. On the free plan, sleep pauses dispatch and unpaid order cleanup until the next wake. The first request may be slow. A separate always-on worker and scheduler are preferable for production.

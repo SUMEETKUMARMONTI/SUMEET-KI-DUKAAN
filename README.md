@@ -4,7 +4,7 @@
 
 [Portfolio](https://sumeet-kumar-monti.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/sumeetkumarmonti932003/) · [GitHub](https://github.com/SUMEETKUMARMONTI)
 
-[Live storefront](https://shopsphere-monti.onrender.com) · [Interactive API](https://shopsphere-monti.onrender.com/docs) · [CI results](https://github.com/SUMEETKUMARMONTI/ShopSphere/actions) · [Developer guide](docs/guide.md)
+[Live storefront](https://sumeet-ki-dukaan.onrender.com) · [Interactive API](https://sumeet-ki-dukaan.onrender.com/docs) · [CI results](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/actions) · [Developer guide](docs/guide.md)
 
 SUMEET KI DUKAAN is a full-stack store built around a checkout problem. When two customers try to buy the last speaker, only one should get an order. The other should keep their cart. A PostgreSQL concurrency test checks both outcomes.
 
@@ -101,6 +101,6 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
-The [deployment build](https://github.com/SUMEETKUMARMONTI/ShopSphere/actions/runs/50348869178) passed 41 backend tests and 5 frontend tests with 93.50% backend coverage. CI enforces an 80% backend minimum. See [integration details](docs/guide.md#full-integration-run) and [deployment notes](docs/guide.md#render-portfolio-deployment).
+The [deployment build](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/actions/runs/50348869178) passed 41 backend tests and 5 frontend tests with 93.50% backend coverage. CI enforces an 80% backend minimum. See [integration details](docs/guide.md#full-integration-run) and [deployment notes](docs/guide.md#render-portfolio-deployment).
 
 © 2026 Sumeet Kumar Monti. All rights reserved. Third-party dependencies and assets retain their respective licenses.

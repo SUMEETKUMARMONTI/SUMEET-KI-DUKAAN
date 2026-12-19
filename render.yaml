@@ -7,7 +7,7 @@ services:
     ipAllowList: []
     maxmemoryPolicy: noeviction
   - type: web
-    name: shopsphere-monti
+    name: sumeet-ki-dukaan
     runtime: docker
     dockerfilePath: ./Dockerfile.render
     region: singapore
