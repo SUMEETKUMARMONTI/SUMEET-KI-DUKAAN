@@ -207,7 +207,7 @@ def logout(db: Session, token: str) -> None:
 def request_reset(db: Session, email: str) -> str | None:
     """Replace previous reset grants and return a token only to the mailer."""
     user = repo.by_email(db, email)
-    if not user:
+    if not user or not user.is_verified:
         return None
     repo.revoke(db, user.id, "reset")
     g = _new(db, user, "reset", 900)

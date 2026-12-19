@@ -68,10 +68,42 @@ try {
     await page.getByText("Enter all six digits.").waitFor();
 
     const otp = await readCode(email);
+    await btn("Return to sign in").click();
+    assert.equal(page.url(), origin + (admin ? "/admin/login" : "/login"));
+    await field("email").fill(email);
+    await field("password").fill(password);
+    await btn("Sign in").click();
+    await first.waitFor();
+    assert.equal(page.url(), origin + "/verify-email");
+    assert.equal(await field("password").count(), 0);
+    await btn("Resend code").click();
+    await page
+      .getByText("Please wait before requesting another code.")
+      .waitFor();
+    assert.ok(
+      await page.getByRole("button", { name: /Resend in/ }).isDisabled(),
+    );
+    await first.focus();
+    await page.keyboard.insertText(
+      String((Number(otp) + 1) % 1000000).padStart(6, "0"),
+    );
+    await btn("Verify email").click();
+    await page.getByText("Incorrect verification code.").waitFor();
     await first.focus();
     if (admin) {
-      await page.keyboard.insertText(otp);
+      await first.evaluate((node, value) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", value);
+        node.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, otp);
     } else {
+      assert.equal(await first.inputValue(), "");
       await page.keyboard.type(otp[0]);
       await page.keyboard.press("Backspace");
       await page.keyboard.type(otp);

@@ -75,6 +75,10 @@ export default function VerifyEmail({
         setNow(Date.now());
         setUntil(Date.now() + err.retryAfter * 1000);
       }
+      if (!resend && err instanceof ApiError) {
+        setDigits(Array(6).fill(""));
+        fields.current[0]?.focus();
+      }
       setError((err as Error).message);
     } finally {
       setBusy(false);

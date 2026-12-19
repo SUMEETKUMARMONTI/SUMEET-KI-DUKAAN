@@ -55,3 +55,21 @@ The route matrix exercises 401 without credentials and 403 for the wrong role, p
 [User state](../app/models.py) and [migration 0006](../migrations/versions/0006_signup_verification.py) support pending signups. [Server checks](../app/auth/service.py) enforce single-use hashed codes, 10-minute expiry, five attempts, a 60-second resend cooldown, and login and token restrictions. [Delivery](../app/auth/router.py) uses the configured email provider or development console. The [six-box form](../frontend/VerifyEmail.tsx) supports keyboard input, paste and auto-advance.
 
 See [test_signup_otp, test_otp_limits and test_otp_no_provider](../tests/test_auth.py) and the [Mailpit browser flow](../frontend/signup.browser.mjs). This branch does not enable verification on the public deployment.
+
+
+### Step 9 · Signup verification test audit
+
+The table above records the baseline. This checklist covers the OTP branch. Steps 7 and 8 remain on the separate [admin-panel branch](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/tree/feature/admin-panel). Production still runs Step 5.
+
+| Requirement | Branch status | Implementation | Direct evidence |
+| --- | --- | --- | --- |
+| Pending status, six digits including leading zeros, digest storage, no tokens or OTP in responses | Done | [model](../app/models.py), [issuance](../app/auth/service.py) | [test_signup_otp](../tests/test_auth.py) for both roles |
+| Correct, invalid, malformed, reused and cross-account codes | Done | [validation](../app/auth/schemas.py), [verification](../app/auth/service.py) | [test_signup_otp, test_otp_isolation](../tests/test_auth.py) |
+| Expiry, five failures, correct fifth guess, replacement and 60-second cooldown | Done | [service](../app/auth/service.py) | [test_otp_limits, test_otp_isolation](../tests/test_auth.py) cover 59/60 and 599/600 seconds |
+| Simultaneous verification, wrong guesses and resends | Done | [account row lock](../app/auth/repository.py) | [test_otp_race](../tests/test_otp_concurrency.py) using PostgreSQL |
+| Pending login, refresh, recovery and protected routes | Done | [auth service](../app/auth/service.py) | [test_signup_otp, test_unverified_grants, test_pending_recovery](../tests/test_auth.py) |
+| Role isolation and session revocation | Done | [role dependencies](../app/auth/router.py) | [test_route_roles, test_login_roles, test_rotation, test_logout, test_reset](../tests/test_auth.py) |
+| Rate limits, development console and delivery failure | Done | [auth router](../app/auth/router.py) | [test_local_quota, test_redis_quota, test_signup_delivery](../tests/test_security.py), [test_otp_no_provider](../tests/test_auth.py) |
+| Six boxes, paste, backspace, error recovery, early resend, pending login redirect and verified login | Done | [verification form](../frontend/VerifyEmail.tsx), [routing](../frontend/main.tsx) | [customer and admin Mailpit browser journeys](../frontend/signup.browser.mjs) |
+
+Run the integration job in [quality.yml](../.github/workflows/quality.yml) for isolated PostgreSQL, Redis and Mailpit. The OTP branch has no live email provider configured. The browser test uses local inboxes exclusively.

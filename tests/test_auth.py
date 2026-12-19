@@ -454,3 +454,80 @@ def test_otp_no_provider(client: TestClient, monkeypatch: pytest.MonkeyPatch) ->
     assert client.post(root + "register", json=body).status_code == 503
     for db in app.dependency_overrides[get_session]():
         assert db.scalar(select(User.id).where(User.email == body["email"])) is None
+
+
+def test_pending_recovery(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pending accounts cannot collect reset credentials before verification."""
+    send = Mock()
+    monkeypatch.setattr(router, "send_reset", send)
+    address = {"email": "pending@example.com"}
+    assert (
+        client.post(root + "register", json={**account, **address}).status_code == 201
+    )
+    forgot = root + "forgot-password"
+    pending = client.post(forgot, json=address)
+    assert pending.status_code == 202
+    assert (
+        pending.json()
+        == client.post(forgot, json={"email": "absent@example.com"}).json()
+    )
+    send.assert_not_called()
+    for db in app.dependency_overrides[get_session]():
+        assert db.scalar(select(AuthGrant.id)) is None
+    _verify(client, address["email"])
+    assert client.post(forgot, json=address).json() == pending.json()
+    send.assert_called_once()
+
+
+def test_otp_isolation(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bind codes to the recipient, preserve the attempt budget and handle a repeated draw."""
+    now = 1_800_000_000
+    monkeypatch.setattr(service, "time", lambda: now)
+    draws = iter([123, 456, 456])
+    monkeypatch.setattr(service.secrets, "randbelow", lambda n: next(draws))
+    a, b = "alpha@example.com", "beta@example.com"
+    for email in (a, b):
+        assert (
+            client.post(root + "register", json={**account, "email": email}).status_code
+            == 201
+        )
+    verify = root + "verify-email"
+    body = {"email": b, "code": "000123"}
+    assert client.post(verify, json={**body, "role": "admin"}).status_code == 422
+    assert client.post(verify, json=body).status_code == 400
+    assert (
+        client.post(root + "register", json={**account, "email": b}).status_code == 409
+    )
+    assert client.post(verify, json={**body, "email": a}).status_code == 204
+    for db in app.dependency_overrides[get_session]():
+        user = db.scalars(select(User).where(User.email == b)).one()
+        assert not user.is_verified and user.otp_attempts == 1
+    now += 60
+    response = client.post(root + "resend-otp", json={"email": b.upper()})
+    assert response.status_code == 202 and set(response.json()) == {"message"}
+    recipient, code = router.send_signup.call_args.args
+    assert recipient == b and code != "000456" and code not in response.text
+    for _ in range(4):
+        assert (
+            client.post(verify, json={"email": b, "code": "000456"}).status_code == 400
+        )
+    _verify(client, b)
+    for db in app.dependency_overrides[get_session]():
+        user = db.scalars(select(User).where(User.email == b)).one()
+        assert user.is_verified and user.otp_attempts == 0 and user.otp_digest is None
+
+
+def test_unverified_grants(client: TestClient) -> None:
+    """Check verification on protected reads and refresh even for preexisting grants."""
+    pair = _login(client)
+    for db in app.dependency_overrides[get_session]():
+        db.execute(update(User).values(is_verified=False))
+        db.commit()
+    for path in (root + "me", "/api/v1/cart", "/api/v1/admin/dashboard"):
+        assert client.get(path, headers=_headers(pair)).status_code == 401
+    assert (
+        client.post(
+            root + "refresh", json={"refresh_token": pair["refresh_token"]}
+        ).status_code
+        == 401
+    )
