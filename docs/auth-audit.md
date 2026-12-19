@@ -49,3 +49,9 @@ The route matrix exercises 401 without credentials and 403 for the wrong role, p
 - [test_login_roles](../tests/test_auth.py) checks both wrong-role requests leave zero grants, both correct sessions work and admin throttling is enforced.
 - [Browser checks](../frontend/signup.browser.mjs) cover wrong-role forms, cleared passwords on page switch, recovery navigation and correct destinations.
 - [API client tests](../frontend/api.test.mjs) check the request fields. [Hosted tests](../tests/test_hosted.py) cover direct links.
+
+### Step 6 · Signup email verification (feature branch only)
+
+[User state](../app/models.py) and [migration 0006](../migrations/versions/0006_signup_verification.py) support pending signups. [Server checks](../app/auth/service.py) enforce single-use hashed codes, 10-minute expiry, five attempts, a 60-second resend cooldown, and login and token restrictions. [Delivery](../app/auth/router.py) uses the configured email provider or development console. The [six-box form](../frontend/VerifyEmail.tsx) supports keyboard input, paste and auto-advance.
+
+See [test_signup_otp, test_otp_limits and test_otp_no_provider](../tests/test_auth.py) and the [Mailpit browser flow](../frontend/signup.browser.mjs). This branch does not enable verification on the public deployment.

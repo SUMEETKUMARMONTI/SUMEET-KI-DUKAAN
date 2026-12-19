@@ -87,6 +87,8 @@ def build_app(public: Path) -> FastAPI:
     app.router.lifespan_context = _lifespan
     app.middleware("http")(headers)
 
+    @app.get("/verify-email", include_in_schema=False)
+    @app.get("/verify-email/", include_in_schema=False)
     @app.get("/login", include_in_schema=False)
     @app.get("/login/", include_in_schema=False)
     @app.get("/admin/login", include_in_schema=False)

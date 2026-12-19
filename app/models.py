@@ -6,6 +6,7 @@ from sqlalchemy import (
     ForeignKey,
     String,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -28,6 +29,10 @@ class User(Entity):
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16))
+    is_verified: Mapped[bool] = mapped_column(default=False, server_default=false())
+    otp_digest: Mapped[str | None] = mapped_column(String(64))
+    otp_sent_at: Mapped[int | None]
+    otp_attempts: Mapped[int] = mapped_column(default=0, server_default="0")
     __table_args__ = (CheckConstraint("role IN ('customer','admin')"),)
 
 

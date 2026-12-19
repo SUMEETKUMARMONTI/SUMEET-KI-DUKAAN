@@ -29,13 +29,13 @@ docker compose exec api alembic check
 docker compose exec db psql -U postgres -d shop -c "\dt"
 ```
 
-The test uses disposable SQLite for upgrade, schema comparison, constraints, readiness and rollback. The other commands inspect PostgreSQL. Expect revision 0005 at head and eleven domain tables plus alembic_version. Never downgrade a populated database to base because that drops all tables.
+The test uses disposable SQLite for upgrade, schema comparison, constraints, readiness and rollback. The other commands inspect PostgreSQL. Expect revision 0006 at head and eleven domain tables plus alembic_version. Never downgrade a populated database to base because that drops all tables.
 
 ## Authentication walkthrough
 
 Use [Swagger](http://localhost:8000/docs) under /api/v1/auth. Use disposable local accounts only. Anyone with access to [Mailpit](http://localhost:8025) can read recovery codes.
 
-1. POST /register and POST /login with the same JSON, for example `{"email":"buyer@example.com","password":"local-example-12345"}`. New passwords must contain at least 12 characters and fit in 72 UTF-8 bytes.
+1. POST /register, verify the email as described in Step 6, then POST /login with the same JSON, for example `{"email":"buyer@example.com","password":"local-example-12345"}`. New passwords must contain at least 12 characters and fit in 72 UTF-8 bytes.
 2. Paste the access token into Authorize. GET /me returns your profile. GET /admin returns 403 for customers.
 3. Follow [Step 3B](../README.md#step-3b--admin-invites) to create a separate invited admin. Use POST /api/v1/admin/login with that account and verify GET /admin returns 200.
 4. POST /refresh with `{"refresh_token":"..."}`. Save the new pair. POST /logout with the latest refresh token. GET /me should now return 401.
@@ -52,13 +52,25 @@ Run `docker compose exec api python -m pytest tests/test_auth.py -k roles -q` an
 
 Open [customer signup](http://localhost:5173/signup) or [admin signup](http://localhost:5173/admin/signup). Reload either page to verify direct routing. Mismatched passwords should stop submission. Switch forms to clear sensitive fields. Set ADMIN_SECRET_KEY as described in the README to test a valid admin invitation. Use separate email addresses for each role.
 
-Run `npm --prefix frontend test` for form validation and payload tests. The hosted-smoke CI job runs `node frontend/signup.browser.mjs` against its disposable stack on port 10000. It creates temporary users with generated passwords and a fresh admin invite. Keep these tests separate from live customer data.
+Run `npm --prefix frontend test` for form validation and payload tests. The integration CI job runs `node frontend/signup.browser.mjs` against its disposable stack on port 10000. It creates temporary users with generated passwords and a fresh admin invite. Keep these tests separate from live customer data.
 
 ### Step 5 · Role-specific sign in
 
 [Customer sign in](http://localhost:5173/login) calls POST /api/v1/auth/login. [Admin sign in](http://localhost:5173/admin/login) calls POST /api/v1/admin/login. Both take only email and password. Try both roles on the opposite page to verify HTTP 403. Invalid credentials return 401. After a successful sign-in, customers return to shopping and admins see the dashboard.
 
 Run `docker compose exec api python -m pytest tests/test_auth.py -k login_roles -q`. The hosted smoke test covers both browser paths and returning from password recovery.
+
+### Step 6 · Signup verification on the feature branch
+
+The public store stays on Step 5 until an email provider is ready. In this branch, run `docker compose up --build -d`, then use [signup](http://localhost:5173/signup) or [admin signup](http://localhost:5173/admin/signup). Use a separate email for each account. Find the six-digit code in [Mailpit](http://localhost:8025). If you explicitly set SMTP_HOST to an empty value without a provider, look in the development API console. Enter the code on [Verify email](http://localhost:5173/verify-email), then sign in on the appropriate page. Signing in with valid pending credentials also opens verification.
+
+- POST /api/v1/auth/verify-email takes email and a six-digit code string, including any leading zero. Success returns 204. The code is consumed and no session is issued until sign-in.
+- POST /api/v1/auth/resend-otp takes email. A new code replaces the old one after a 60-second cooldown. The server enforces the cooldown across refreshes.
+- Each code expires after 10 minutes and permits five guesses. Request another code after expiry or exhaustion. A failed delivery never prints the code. Retry using resend.
+- Migration 0006 preserves access for existing accounts by setting their verification flag. It does not establish historical mailbox ownership. New signups default to unverified. Resolve pending accounts before attempting a downgrade.
+- Configure stable JWT_SECRET and outbound mail before deploying. Codes use a keyed digest bound to account and issuance time. Changing the signing secret invalidates pending codes. Production without a sender rejects new registration before writing an account.
+
+Run `docker compose exec api python -m pytest tests/test_auth.py -k otp -q`. The disposable CI stack sends mail to Mailpit and checks both signup flows. The public demo never receives test registrations.
 
 ### Session design
 

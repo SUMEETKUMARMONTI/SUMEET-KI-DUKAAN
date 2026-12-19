@@ -23,6 +23,7 @@ from .schemas import (
     Refresh,
     Reset,
     Signup,
+    Verification,
 )
 
 DB = Annotated[Session, Depends(get_session)]
@@ -62,9 +63,11 @@ invite_router = APIRouter(tags=["Administration"])
 
 
 @invite_router.post("/admin/signup", status_code=201, dependencies=write)
-def signup(body: AdminSignup, db: DB) -> Profile:
+def signup(body: AdminSignup, db: DB, tasks: BackgroundTasks) -> Profile:
     """Create an administrator with a valid private invitation."""
-    return service.register_admin(db, body)
+    profile, code = service.register_admin(db, body)
+    tasks.add_task(send_signup, profile.email, code)
+    return profile
 
 
 def get_current_user(
@@ -109,9 +112,44 @@ def admin(user: Annotated[User, Depends(require_admin)]) -> User:
 
 
 @router.post("/register", status_code=201, dependencies=write)
-def register(body: Signup, db: DB) -> Profile:
+def register(body: Signup, db: DB, tasks: BackgroundTasks) -> Profile:
     """Create a customer account."""
-    return service.register(db, body)
+    profile, code = service.register(db, body)
+    tasks.add_task(send_signup, profile.email, code)
+    return profile
+
+
+def send_signup(email: str, code: str) -> None:
+    """Send the one-time code without exposing it through the API."""
+    if not settings.production and not settings.mail_enabled:
+        print(f"Development signup OTP: {code}", flush=True)
+        return
+    message = EmailMessage()
+    message["To"] = email
+    message["From"] = "support@shopsphere.test"
+    message["Subject"] = "Verify your SUMEET KI DUKAAN email"
+    message.set_content(
+        f"Your signup code is {code}. It expires in 10 minutes. Never share this code."
+    )
+    try:
+        deliver(message)
+    except OSError:
+        logging.getLogger("shopsphere").error('{"event":"signup_delivery_failed"}')
+
+
+@router.post("/verify-email", status_code=204, dependencies=write)
+def verify_email(body: Verification, db: DB) -> None:
+    """Verify a pending signup without starting a session."""
+    service.verify_email(db, body)
+
+
+@router.post("/resend-otp", status_code=202, dependencies=write)
+def resend_otp(body: Account, db: DB, tasks: BackgroundTasks) -> dict[str, str]:
+    """Queue a replacement code for eligible accounts."""
+    code = service.resend_code(db, body.email)
+    if code:
+        tasks.add_task(send_signup, body.email.lower(), code)
+    return {"message": "If verification is pending, check your inbox."}
 
 
 @router.post("/login", dependencies=write)

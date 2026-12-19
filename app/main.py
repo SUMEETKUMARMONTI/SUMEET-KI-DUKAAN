@@ -26,6 +26,7 @@ app.add_middleware(
     allow_origins=[] if settings.shop_hosted else [settings.cors_origin],
     allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["X-Verification-Required", "Retry-After"],
 )
 router = APIRouter(prefix="/api/v1")
 logger = logging.getLogger("shopsphere")
