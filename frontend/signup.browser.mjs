@@ -51,7 +51,9 @@ try {
       await field("invite_code").fill(code);
     }
     const login = page.waitForRequest(
-      (r) => r.url() === origin + "/api/v1/auth/login",
+      (r) =>
+        r.url() ===
+        origin + (admin ? "/api/v1/admin/login" : "/api/v1/auth/login"),
     );
     await submit.click();
     const payload = (await login).postDataJSON();
@@ -65,6 +67,42 @@ try {
       await btn("Order history").waitFor();
     }
     console.log(path + " passed");
+    if (admin) await btn("Account").click();
+    await btn("Sign out").click();
+    await btn("Sign out").waitFor({ state: "detached" });
+    const correctPath = admin ? "/admin/login" : "/login";
+    const wrongPath = admin ? "/login" : "/admin/login";
+    await page.goto(origin + wrongPath);
+    await page.reload();
+    const fillLogin = async () => {
+      await field("email").fill(email);
+      await field("password").fill(password);
+      await btn("Sign in").click();
+    };
+    await fillLogin();
+    await page
+      .getByText("Use the other sign-in page for this account.", {
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(page.url(), origin + wrongPath);
+    await btn(admin ? "Admin sign in" : "Customer sign in").click();
+    assert.equal(page.url(), origin + correctPath);
+    assert.equal(await field("password").inputValue(), "");
+    await page.reload();
+    await btn("Forgot password?").click();
+    await btn("Return to sign in").click();
+    assert.equal(page.url(), origin + correctPath);
+    await fillLogin();
+    await page.getByText("Signed in", { exact: true }).waitFor();
+    assert.equal(page.url(), origin + "/");
+    if (admin)
+      await page.getByRole("heading", { name: "Store dashboard" }).waitFor();
+    else {
+      await btn("Account").click();
+      await btn("Order history").waitFor();
+    }
+    console.log(correctPath + " passed");
     await page.close();
   }
 } finally {

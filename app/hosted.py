@@ -87,11 +87,15 @@ def build_app(public: Path) -> FastAPI:
     app.router.lifespan_context = _lifespan
     app.middleware("http")(headers)
 
+    @app.get("/login", include_in_schema=False)
+    @app.get("/login/", include_in_schema=False)
+    @app.get("/admin/login", include_in_schema=False)
+    @app.get("/admin/login/", include_in_schema=False)
     @app.get("/signup/", include_in_schema=False)
     @app.get("/admin/signup/", include_in_schema=False)
     @app.get("/signup", include_in_schema=False)
     @app.get("/admin/signup", include_in_schema=False)
-    def signup_page() -> FileResponse:
+    def account_page() -> FileResponse:
         """Serve only the known browser routes without shadowing API errors."""
         return FileResponse(public / "index.html")
 

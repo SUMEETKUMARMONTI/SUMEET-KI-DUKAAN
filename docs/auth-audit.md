@@ -42,4 +42,10 @@ The route matrix exercises 401 without credentials and 403 for the wrong role, p
 - [Hosted router tests](../tests/test_hosted.py) check deep links with and without trailing slashes and preserve API 404s.
 - [Backend auth tests](../tests/test_auth.py) cover role assignment, invite handling and password rules.
 
-Both pages currently use the shared sign-in endpoint after signup. Separate sign-in pages and signup verification remain Steps 5 and 6.
+### Step 5 · Role-specific login
+
+[Login forms](../frontend/main.tsx) use [role-specific requests](../frontend/api.ts). The [router](../app/auth/router.py) supplies the expected role. The [service](../app/auth/service.py) checks it after password verification and before issuing any token.
+
+- [test_login_roles](../tests/test_auth.py) checks both wrong-role requests leave zero grants, both correct sessions work and admin throttling is enforced.
+- [Browser checks](../frontend/signup.browser.mjs) cover wrong-role forms, cleared passwords on page switch, recovery navigation and correct destinations.
+- [API client tests](../frontend/api.test.mjs) check the request fields. [Hosted tests](../tests/test_hosted.py) cover direct links.

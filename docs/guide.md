@@ -37,7 +37,7 @@ Use [Swagger](http://localhost:8000/docs) under /api/v1/auth. Use disposable loc
 
 1. POST /register and POST /login with the same JSON, for example `{"email":"buyer@example.com","password":"local-example-12345"}`. New passwords must contain at least 12 characters and fit in 72 UTF-8 bytes.
 2. Paste the access token into Authorize. GET /me returns your profile. GET /admin returns 403 for customers.
-3. Follow [Step 3B](../README.md#step-3b--admin-invites) to create a separate invited admin. Sign in with that account and verify GET /admin returns 200.
+3. Follow [Step 3B](../README.md#step-3b--admin-invites) to create a separate invited admin. Use POST /api/v1/admin/login with that account and verify GET /admin returns 200.
 4. POST /refresh with `{"refresh_token":"..."}`. Save the new pair. POST /logout with the latest refresh token. GET /me should now return 401.
 5. POST /forgot-password with just the email field. Copy the code from your configured inbox or local development console into POST /reset-password with fields token and new_password. Log in again with the new password.
 6. To check Redis, send 11 POST /forgot-password requests within a minute for an unregistered email. Expect 429 once the per-IP, per-route quota of 10 writes is exceeded. Redis outages return 503 for writes.
@@ -53,6 +53,12 @@ Run `docker compose exec api python -m pytest tests/test_auth.py -k roles -q` an
 Open [customer signup](http://localhost:5173/signup) or [admin signup](http://localhost:5173/admin/signup). Reload either page to verify direct routing. Mismatched passwords should stop submission. Switch forms to clear sensitive fields. Set ADMIN_SECRET_KEY as described in the README to test a valid admin invitation. Use separate email addresses for each role.
 
 Run `npm --prefix frontend test` for form validation and payload tests. The hosted-smoke CI job runs `node frontend/signup.browser.mjs` against its disposable stack on port 10000. It creates temporary users with generated passwords and a fresh admin invite. Keep these tests separate from live customer data.
+
+### Step 5 · Role-specific sign in
+
+[Customer sign in](http://localhost:5173/login) calls POST /api/v1/auth/login. [Admin sign in](http://localhost:5173/admin/login) calls POST /api/v1/admin/login. Both take only email and password. Try both roles on the opposite page to verify HTTP 403. Invalid credentials return 401. After a successful sign-in, customers return to shopping and admins see the dashboard.
+
+Run `docker compose exec api python -m pytest tests/test_auth.py -k login_roles -q`. The hosted smoke test covers both browser paths and returning from password recovery.
 
 ### Session design
 

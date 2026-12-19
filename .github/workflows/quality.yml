@@ -67,7 +67,7 @@ jobs:
         run: |
           docker compose exec -T api alembic check
           curl --fail --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:5173/api/v1/health
-          for path in / /signup /admin/signup; do
+          for path in / /signup /admin/signup /login /admin/login; do
             curl --fail "http://127.0.0.1:5173$path" | grep -q 'SUMEET KI DUKAAN'
           done
       - name: Test with PostgreSQL and Redis

@@ -108,13 +108,34 @@ export async function api<T>(
 
 export type SignupPage = "signup" | "admin-signup";
 
-export function signupPage(path: string): SignupPage | null {
+export type LoginPage = "login" | "admin-login";
+export const accountPaths = {
+  signup: "/signup",
+  "admin-signup": "/admin/signup",
+  login: "/login",
+  "admin-login": "/admin/login",
+} as const;
+
+export function accountPage(path: string): SignupPage | LoginPage | null {
   const route = path.replace(/\/$/, "");
-  return route === "/signup"
-    ? "signup"
-    : route === "/admin/signup"
-      ? "admin-signup"
-      : null;
+  return (
+    (Object.keys(accountPaths) as (SignupPage | LoginPage)[]).find(
+      (page) => accountPaths[page] === route,
+    ) ?? null
+  );
+}
+
+export function signIn(
+  page: LoginPage,
+  credentials: { email: string; password: string },
+) {
+  const { email, password } = credentials;
+  return api<Pair>(
+    page === "admin-login" ? "admin/login" : "auth/login",
+    "POST",
+    { email: email.trim(), password },
+    false,
+  );
 }
 
 export async function createAccount(page: SignupPage, form: FormData) {

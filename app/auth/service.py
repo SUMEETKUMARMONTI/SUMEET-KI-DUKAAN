@@ -4,6 +4,7 @@ from hashlib import sha256
 from secrets import compare_digest, token_urlsafe
 from threading import BoundedSemaphore
 from time import time
+from typing import Literal
 
 import bcrypt
 import jwt
@@ -159,12 +160,16 @@ def _issue(db: Session, g: AuthGrant) -> Pair:
     return result
 
 
-def login(db: Session, body: Credentials) -> Pair:
-    """Verify the stored format without truncating legacy passphrases."""
+def login(
+    db: Session, body: Credentials, *, role: Literal["customer", "admin"]
+) -> Pair:
+    """Check credentials first, then the route's role before creating any grant."""
     user = repo.by_email(db, body.email)
     password = body.password.get_secret_value()
     if not _matches(user.password_hash if user else _dummy, password) or not user:
         raise HTTPException(401, "Invalid credentials")
+    if user.role != role:
+        raise HTTPException(403, "Use the other sign-in page for this account.")
     if user.password_hash.startswith("$argon2id$") and len(password.encode()) <= 72:
         user.password_hash = _hash(password)
     return _issue(db, _new(db, user, "refresh", _week))

@@ -35,7 +35,9 @@ Open the [store](http://localhost:5173), [Swagger UI](http://localhost:8000/docs
 
 No payment keys are needed for browsing. See the [Stripe walkthrough](docs/guide.md#stripe-sandbox-walkthrough) for optional .env settings and the [admin guide](docs/guide.md#admin-dashboard-and-reviews) for local role setup.
 
-## Signup pages
+## Sign in and sign up
+
+[Customer sign in](https://sumeet-ki-dukaan.onrender.com/login) returns shoppers to the store. [Admin sign in](https://sumeet-ki-dukaan.onrender.com/admin/login) opens the store dashboard. A valid password on the wrong page returns HTTP 403 without issuing tokens.
 
 [Customer signup](https://sumeet-ki-dukaan.onrender.com/signup) creates a shopping account. [Admin signup](https://sumeet-ki-dukaan.onrender.com/admin/signup) requires a private invitation and opens the dashboard. Both pages are also available from **Account → Sign in**. Use disposable details for this demo.
 

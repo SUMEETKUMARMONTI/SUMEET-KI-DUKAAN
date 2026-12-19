@@ -30,9 +30,11 @@ import {
   loadAccount,
   validNewPassword,
   createAccount,
-  signupPage,
+  accountPage,
   type SignupPage,
-  type Pair,
+  accountPaths,
+  signIn,
+  type LoginPage,
 } from "./api";
 import Payment from "./Payment";
 import Admin from "./Admin";
@@ -43,7 +45,7 @@ import "./style.css";
 type View =
   | "shop"
   | "detail"
-  | "login"
+  | LoginPage
   | SignupPage
   | "forgot-password"
   | "reset-password"
@@ -93,7 +95,7 @@ function Photo({ p, index = 0 }: { p: Product; index?: number }) {
 function App() {
   const [admin, setAdmin] = useState(false);
   const [view, setView] = useState<View>(
-      () => signupPage(location.pathname) ?? "shop",
+      () => accountPage(location.pathname) ?? "shop",
     ),
     [email, setEmail] = useState(""),
     [cart, setCart] = useState(empty),
@@ -120,11 +122,12 @@ function App() {
   const [saved, setSaved] = useState<Product[]>(() =>
     JSON.parse(localStorage.getItem("favorites-inr") || "[]"),
   );
+  const recoveryReturn = useRef<LoginPage>("login");
   const after = useRef<View>("shop"),
     grid = useRef<HTMLElement>(null);
   const go = (v: View, replace = false) => {
     const path =
-      v === "signup" ? "/signup" : v === "admin-signup" ? "/admin/signup" : "/";
+      v in accountPaths ? accountPaths[v as keyof typeof accountPaths] : "/";
     if (location.pathname !== path) {
       if (replace) window.history.replaceState(null, "", path);
       else window.history.pushState(null, "", path);
@@ -135,7 +138,7 @@ function App() {
   };
   useEffect(() => {
     const navigate = () => {
-      const next = signupPage(location.pathname);
+      const next = accountPage(location.pathname);
       if (next && current()) window.history.replaceState(null, "", "/");
       setView(next && !current() ? next : "shop");
       setError("");
@@ -149,7 +152,11 @@ function App() {
         ? "Customer signup"
         : view === "admin-signup"
           ? "Admin signup"
-          : "Everyday goods";
+          : view === "login"
+            ? "Customer sign in"
+            : view === "admin-login"
+              ? "Admin sign in"
+              : "Everyday goods";
     document.title = "SUMEET KI DUKAAN · " + title;
   }, [view]);
   const run = async (fn: () => Promise<void>) => {
@@ -180,12 +187,13 @@ function App() {
   useEffect(() => {
     const expired = () => {
       reset();
-      login("shop");
+      after.current = "shop";
+      go(admin ? "admin-login" : "login");
       setError("Session expired. Please sign in again.");
     };
     window.addEventListener("expired", expired);
     return () => window.removeEventListener("expired", expired);
-  }, []);
+  }, [admin]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 2800);
@@ -322,13 +330,23 @@ function App() {
             ? "Check your inbox for a reset code"
             : "Password updated",
         );
-        go(view === "forgot-password" ? "reset-password" : "login");
+        go(
+          view === "forgot-password"
+            ? "reset-password"
+            : recoveryReturn.current,
+        );
         return;
       }
       const creating = view === "signup" || view === "admin-signup";
-      const credentials = creating ? await createAccount(view, form) : data;
+      const portal =
+        view === "admin-signup" || view === "admin-login"
+          ? "admin-login"
+          : "login";
+      const credentials = creating
+        ? await createAccount(view, form)
+        : { email: String(data.email), password: String(data.password) };
       try {
-        session(await api<Pair>("auth/login", "POST", credentials));
+        session(await signIn(portal, credentials));
         const { profile, cart } = await loadAccount();
         setAdmin(profile.role === "admin");
         setEmail(profile.email);
@@ -338,7 +356,7 @@ function App() {
       } catch (error) {
         session(null);
         if (!creating) throw error;
-        go("login", true);
+        go(portal, true);
         throw Error("Account created. Please sign in to continue.");
       }
     });
@@ -435,9 +453,10 @@ function App() {
     </>
   );
   const signingUp = view === "signup" || view === "admin-signup";
+  const signingIn = view === "login" || view === "admin-login";
   const authTitle = {
-    login: "Sign in",
-
+    login: "Customer sign in",
+    "admin-login": "Admin sign in",
     "forgot-password": "Send reset code",
     "reset-password": "Reset password",
   };
@@ -850,7 +869,9 @@ function App() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => go("login")}
+                      onClick={() =>
+                        go(view === "admin-signup" ? "admin-login" : "login")
+                      }
                     >
                       Sign in instead
                     </button>
@@ -870,10 +891,26 @@ function App() {
                 <form
                   key={view}
                   method="post"
-                  className="stack"
+                  className="stack join"
                   onSubmit={auth}
                 >
-                  <h2>{authTitle[view as keyof typeof authTitle]}</h2>
+                  <div>
+                    {signingIn && (
+                      <span className="join-tag">
+                        {view === "admin-login"
+                          ? "STORE MANAGEMENT"
+                          : "CUSTOMER ACCOUNT"}
+                      </span>
+                    )}
+                    <h1>{authTitle[view as keyof typeof authTitle]}</h1>
+                    {signingIn && (
+                      <p>
+                        {view === "admin-login"
+                          ? "Manage products, inventory and orders."
+                          : "Access your shopping bag and track your orders."}
+                      </p>
+                    )}
+                  </div>
                   {view === "reset-password" ? (
                     <label>
                       Reset code
@@ -882,14 +919,18 @@ function App() {
                   ) : (
                     <label>
                       Email
-                      <input name="email" type="email" required />
+                      <input
+                        name="email"
+                        type="email"
+                        autoComplete="username"
+                        required
+                      />
                     </label>
                   )}
                   {view !== "forgot-password" && (
                     <label>
                       Password
-                      {view !== "login" &&
-                        " · 12+ characters, up to 72 UTF-8 bytes"}
+                      {!signingIn && " · 12+ characters, up to 72 UTF-8 bytes"}
                       <input
                         name={
                           view === "reset-password"
@@ -899,29 +940,60 @@ function App() {
                         type="password"
                         required
                         minLength={12}
-                        maxLength={view === "login" ? 256 : 128}
+                        autoComplete={
+                          signingIn ? "current-password" : "new-password"
+                        }
+                        maxLength={signingIn ? 256 : 128}
                       />
                     </label>
                   )}
                   <button disabled={busy} className="primary">
-                    {authTitle[view as keyof typeof authTitle]}
+                    {signingIn
+                      ? busy
+                        ? "Signing in…"
+                        : "Sign in"
+                      : authTitle[view as keyof typeof authTitle]}
                   </button>
-                  {view === "login" && (
-                    <button type="button" onClick={() => go("forgot-password")}>
-                      Forgot password?
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => go(view === "login" ? "signup" : "login")}
-                  >
-                    {view === "login"
-                      ? "Create an account"
-                      : "Return to sign in"}
-                  </button>
-                  {view === "login" && (
-                    <button type="button" onClick={() => go("admin-signup")}>
-                      Admin signup
+                  {signingIn ? (
+                    <>
+                      <div className="join-links">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            recoveryReturn.current = view;
+                            go("forgot-password");
+                          }}
+                        >
+                          Forgot password?
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            go(view === "login" ? "signup" : "admin-signup")
+                          }
+                        >
+                          {view === "login"
+                            ? "Create an account"
+                            : "Admin signup"}
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          go(view === "login" ? "admin-login" : "login")
+                        }
+                      >
+                        {view === "login"
+                          ? "Admin sign in"
+                          : "Customer sign in"}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => go(recoveryReturn.current)}
+                    >
+                      Return to sign in
                     </button>
                   )}
                 </form>

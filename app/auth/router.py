@@ -116,8 +116,14 @@ def register(body: Signup, db: DB) -> Profile:
 
 @router.post("/login", dependencies=write)
 def login(body: Credentials, db: DB) -> Pair:
-    """Start a device session."""
-    return service.login(db, body)
+    """Start a customer session."""
+    return service.login(db, body, role="customer")
+
+
+@invite_router.post("/admin/login", dependencies=write)
+def admin_login(body: Credentials, db: DB) -> Pair:
+    """Start a session for an existing administrator."""
+    return service.login(db, body, role="admin")
 
 
 @router.post("/refresh", dependencies=write)

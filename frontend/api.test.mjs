@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createAccount,
-  signupPage,
+  accountPage,
+  signIn,
   loadAccount,
   api,
   money,
@@ -104,10 +105,10 @@ test("only customer sessions fetch a personal cart", async (t) => {
 });
 
 test("signup routes resolve independently of API and unknown paths", () => {
-  assert.equal(signupPage("/signup"), "signup");
-  assert.equal(signupPage("/admin/signup/"), "admin-signup");
-  assert.equal(signupPage("/api/v1/admin/signup"), null);
-  assert.equal(signupPage("/"), null);
+  assert.equal(accountPage("/signup"), "signup");
+  assert.equal(accountPage("/admin/signup/"), "admin-signup");
+  assert.equal(accountPage("/api/v1/admin/signup"), null);
+  assert.equal(accountPage("/"), null);
 });
 
 function signupForm() {
@@ -178,4 +179,28 @@ test("signup rejects invalid data locally and surfaces a denied invite", async (
     /Invalid invite code/,
   );
   assert.equal(post.mock.callCount(), 1);
+});
+
+test("login paths select the endpoint and send only credentials", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([url, JSON.parse(options.body)]);
+    return Response.json(pair);
+  });
+  const credentials = {
+    email: "demo@example.com",
+    password: crypto.randomUUID(),
+  };
+  for (const [path, role, endpoint] of [
+    ["/login", "login", "auth/login"],
+    ["/admin/login/", "admin-login", "admin/login"],
+  ]) {
+    assert.equal(accountPage(path), role);
+    await signIn(role, {
+      ...credentials,
+      role: "admin",
+      invite_code: "ignored",
+    });
+    assert.deepEqual(calls.at(-1), ["/api/v1/" + endpoint, credentials]);
+  }
 });

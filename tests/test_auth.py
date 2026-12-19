@@ -306,3 +306,42 @@ def test_route_roles(client: TestClient) -> None:
     assert client.get(prefix + "admin/dashboard", headers=headers).status_code == 403
     assert client.get(prefix + "orders", headers=headers).status_code == 200
     assert client.get(prefix + "products").status_code == 200
+
+
+def test_login_roles(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject crossed credentials before persisting or returning either token."""
+    admin_path = "/api/v1/admin/login"
+    customer_path = root + "login"
+    admin = {**account, "email": "operator@example.com"}
+    invite = token_urlsafe()
+    monkeypatch.setattr(settings, "admin_secret_key", SecretStr(invite))
+    assert (
+        client.post(
+            "/api/v1/admin/signup", json={**admin, "invite_code": invite}
+        ).status_code
+        == 201
+    )
+
+    for path, wrong_user in [(customer_path, admin), (admin_path, account)]:
+        denied = client.post(path, json=wrong_user)
+        assert denied.status_code == 403
+        assert set(denied.json()) == {"error"}
+        invalid = client.post(path, json={**wrong_user, "password": token_urlsafe()})
+        assert invalid.status_code == 401
+        assert invalid.json()["error"]["message"] == "Invalid credentials"
+        assert (
+            client.post(path, json={**wrong_user, "role": "admin"}).status_code == 422
+        )
+    for db in app.dependency_overrides[get_session]():
+        assert db.scalar(select(AuthGrant.id)) is None
+    for path, user, role in [
+        (customer_path, account, "customer"),
+        (admin_path, admin, "admin"),
+    ]:
+        result = client.post(path, json=user)
+        assert result.status_code == 200
+        pair = result.json()
+        assert pair["refresh_token"]
+        assert client.get(root + "me", headers=_headers(pair)).json()["role"] == role
+    monkeypatch.setattr(router.cache, "eval", Mock(return_value=11))
+    assert client.post(admin_path, json=admin).status_code == 429
