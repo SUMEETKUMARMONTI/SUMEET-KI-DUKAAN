@@ -17,6 +17,8 @@ services:
     envVars:
       - key: SHOP_HOSTED
         value: "true"
+      - key: ADMIN_SECRET_KEY
+        generateValue: true
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
