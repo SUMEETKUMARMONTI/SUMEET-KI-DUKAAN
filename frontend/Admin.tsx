@@ -10,6 +10,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import "./admin.css";
+import Management, { type ManagementTab } from "./Management";
 type Day = { day: string; sales_cents: number; purchases: number };
 type Metrics = {
   daily: Day[];
@@ -27,7 +28,7 @@ type Summary = Pick<
   Order,
   "currency" | "id" | "status" | "total_cents" | "created_at"
 >;
-type Section = "Overview" | "Inventory" | "Orders";
+type Section = ManagementTab | "Overview" | "Inventory" | "Orders";
 const date = (s: string) =>
   new Date(s + "T12:00:00Z").toLocaleDateString("en-US", {
     month: "short",
@@ -335,7 +336,16 @@ export default function Admin() {
         )}
       </div>
       <div className="tabs">
-        {(["Overview", "Inventory", "Orders"] as Section[]).map((s) => (
+        {(
+          [
+            "Overview",
+            "Inventory",
+            "Orders",
+            "Categories",
+            "Customers",
+            "Reviews",
+          ] as Section[]
+        ).map((s) => (
           <button
             key={s}
             disabled={busy}
@@ -358,6 +368,11 @@ export default function Admin() {
         </p>
       ) : (
         <>
+          {(section === "Categories" ||
+            section === "Customers" ||
+            section === "Reviews") && (
+            <Management key={section} section={section} />
+          )}
           {section === "Overview" && metrics && (
             <>
               <div className="row">

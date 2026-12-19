@@ -10,6 +10,7 @@ const browser = await chromium.launch({
   channel: process.platform === "win32" ? "msedge" : "chrome",
 });
 try {
+  let buyerEmail = "";
   for (const admin of [false, true]) {
     const page = await browser.newPage({
       viewport: admin
@@ -22,6 +23,7 @@ try {
     const path = admin ? "/admin/signup" : "/signup";
     const password = randomUUID();
     const email = randomUUID() + "@example.com";
+    if (!admin) buyerEmail = email;
     await page.goto(origin + path);
     await page.reload();
     const submit = btn(admin ? "Create admin account" : "Create account");
@@ -145,6 +147,49 @@ try {
       await btn("Sign in").waitFor();
       assert.equal(page.url(), origin + "/login");
       console.log("Customer panel passed");
+    }
+    if (admin) {
+      await page.getByLabel("Sales period").selectOption("30");
+      await btn("Inventory").click();
+      await btn("New product").waitFor();
+      await page.getByLabel("Low stock only").check();
+      await btn("Orders").click();
+      await page
+        .locator("button.line")
+        .filter({ hasText: "cancelled" })
+        .first()
+        .waitFor();
+      await btn("Categories").click();
+      const slug = "test-" + randomUUID();
+      await field("name").fill("Test category");
+      await field("slug").fill(slug);
+      await btn("Create category").click();
+      const row = page.locator(".manage-row").filter({ hasText: slug });
+      await row.getByText("Edit", { exact: true }).click();
+      await field("name").fill("Updated category");
+      await btn("Update category").click();
+      await row.getByText("Updated category").waitFor();
+      page.once("dialog", (dialog) => dialog.accept());
+      await row.getByText("Delete", { exact: true }).click();
+      await page.getByText("Category deleted").waitFor();
+      await btn("Customers").click();
+      await field("q").fill(buyerEmail);
+      await btn("Find customer").click();
+      const buyer = page.locator(".manage-row").filter({ hasText: buyerEmail });
+      for (const action of ["Block", "Unblock"]) {
+        page.once("dialog", (dialog) => dialog.accept());
+        await buyer.getByText(action, { exact: true }).click();
+      }
+      await page.getByText("Access restored").waitFor();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await btn("Reviews").click();
+      await page.getByLabel("Review visibility").selectOption("true");
+      await page.getByText("No matching reviews.").waitFor();
+      console.log("Admin panel passed");
     }
     console.log(correctPath + " passed");
     await page.close();

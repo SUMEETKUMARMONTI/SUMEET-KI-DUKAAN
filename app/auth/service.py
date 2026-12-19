@@ -95,6 +95,7 @@ def authenticate(db: Session, token: str, kind: str) -> tuple[User, AuthGrant]:
         raise invalid from exc
     if (
         not user
+        or user.blocked
         or not g
         or g.user_id != user.id
         or g.expires_at <= time()
@@ -176,6 +177,8 @@ def login(
     password = body.password.get_secret_value()
     if not _matches(user.password_hash if user else _dummy, password) or not user:
         raise HTTPException(401, "Invalid credentials")
+    if user.blocked:
+        raise HTTPException(403, "Account suspended. Contact the store.")
     if user.role != role:
         raise HTTPException(403, "Use the other sign-in page for this account.")
     if user.password_hash.startswith("$argon2id$") and len(password.encode()) <= 72:
@@ -197,7 +200,7 @@ def logout(db: Session, token: str) -> None:
 def request_reset(db: Session, email: str) -> str | None:
     """Replace previous reset grants and return a token only to the mailer."""
     user = repo.by_email(db, email)
-    if not user:
+    if not user or user.blocked:
         return None
     repo.revoke(db, user.id, "reset")
     g = _new(db, user, "reset", 900)

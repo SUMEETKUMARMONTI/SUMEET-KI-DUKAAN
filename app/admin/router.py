@@ -10,7 +10,7 @@ from app.orders import service as orders
 from app.orders.schemas import Receipt
 
 from . import service
-from .schemas import Dashboard
+from .schemas import Access, Comment, Customer, Dashboard, Visibility
 
 router = APIRouter(
     prefix="/admin", tags=["Administration"], dependencies=[Depends(require_admin)]
@@ -39,3 +39,32 @@ def inventory(
 def order(db: DB, oid: Id) -> Receipt:
     """Read the shipping address and lines for fulfillment."""
     return orders.detail(db, None, oid)
+
+
+PageNumber = Annotated[int, Query(ge=1, le=1000000)]
+
+
+@router.get("/users")
+def customers(
+    db: DB, page: PageNumber = 1, q: Annotated[str, Query(max_length=254)] = ""
+) -> list[Customer]:
+    """Find customer accounts by email."""
+    return service.customers(db, q.strip(), page)
+
+
+@router.put("/users/{uid}", status_code=204)
+def access(db: DB, uid: Id, body: Access) -> None:
+    """Suspend or restore a customer account."""
+    service.access(db, uid, body.blocked)
+
+
+@router.get("/reviews")
+def comments(db: DB, page: PageNumber = 1, hidden: bool | None = None) -> list[Comment]:
+    """List reviews by visibility."""
+    return service.comments(db, page, hidden)
+
+
+@router.put("/reviews/{rid}", status_code=204)
+def moderate(db: DB, rid: Id, body: Visibility) -> None:
+    """Hide or restore a review and its rating."""
+    service.moderate(db, rid, body.hidden)

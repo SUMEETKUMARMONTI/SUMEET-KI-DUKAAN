@@ -6,6 +6,7 @@ from sqlalchemy import (
     ForeignKey,
     String,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -26,6 +27,7 @@ class Entity(Base):
 class User(Entity):
     __tablename__ = "users"
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    blocked: Mapped[bool] = mapped_column(server_default=false())
     display_name: Mapped[str | None] = mapped_column(String(80))
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16))
@@ -114,6 +116,7 @@ class Review(Entity):
     __tablename__ = "reviews"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    hidden: Mapped[bool] = mapped_column(server_default=false())
     rating: Mapped[int] = mapped_column()
     body: Mapped[str] = mapped_column(String(2000))
     __table_args__ = (

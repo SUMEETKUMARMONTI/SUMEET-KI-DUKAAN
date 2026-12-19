@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Category, Order, Product, User
+from app.models import Category, Order, Product, Review, User
 
 from .schemas import Daily
 
@@ -68,3 +68,31 @@ def inventory(
         stmt.order_by(Product.stock, Product.id).limit(12).offset((page - 1) * 12)
     )
     return total, [(p, c) for p, c in rows]
+
+
+def customers(db: Session, q: str, page: int) -> list[User]:
+    """Search customer emails with literal wildcard handling."""
+    stmt = select(User).where(User.role == "customer")
+    if q:
+        stmt = stmt.where(func.lower(User.email).contains(q.lower(), autoescape=True))
+    return list(
+        db.scalars(stmt.order_by(User.id.desc()).offset((page - 1) * 20).limit(20))
+    )
+
+
+def comments(db: Session, page: int, hidden: bool | None) -> list[tuple[Review, str]]:
+    """Include product names without querying per review."""
+    stmt = select(Review, Product.name).join(Product)
+    if hidden is not None:
+        stmt = stmt.where(Review.hidden == hidden)
+    return [
+        (r, p)
+        for r, p in db.execute(
+            stmt.order_by(Review.id.desc()).offset((page - 1) * 20).limit(20)
+        )
+    ]
+
+
+def review(db: Session, rid: int) -> Review | None:
+    """Serialize moderation updates."""
+    return db.get(Review, rid, with_for_update=True)

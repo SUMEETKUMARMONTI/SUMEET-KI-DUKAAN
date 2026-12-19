@@ -63,3 +63,18 @@ This branch starts from Step 5. Signup OTP remains on a separate branch. Use sep
 | Verified reviews and personal review history | Done | [Reviews.tsx](../frontend/Reviews.tsx), [Customer.tsx](../frontend/Customer.tsx) | [test_reviews](../tests/test_admin.py), [test_customer_panel](../tests/test_orders.py) |
 
 Use the README setup commands with the Compose project name customer7. Sign up, open Account, save a display name and fictional address, then save a product with the heart button. Sign out and back in, open Wishlist and check out using the saved address. Cancel before paying and check Order history. Changing the password ends every active session.
+
+
+### Step 8 · Admin panel (feature branch only)
+
+Based on Step 7. The separate OTP branch is still pending email setup.
+
+| Feature | Status | Implementation | Tests |
+| --- | --- | --- | --- |
+| Dashboard, INR sales, low stock and inventory | Done | [Admin.tsx](../frontend/Admin.tsx), [admin repository](../app/admin/repository.py) | [test_metrics, test_inventory](../tests/test_admin.py) |
+| Category creation, editing and deletion of unused categories | Done | [Management.tsx](../frontend/Management.tsx), [catalog service](../app/catalog/service.py) | [test_admin](../tests/test_catalog.py), [admin browser journey](../frontend/signup.browser.mjs) |
+| Order status transitions | Done | [Admin.tsx](../frontend/Admin.tsx), [orders service](../app/orders/service.py) | [test_status, test_fulfillment](../tests/test_orders.py) |
+| Customer search, block and unblock | Done | [admin service](../app/admin/service.py), [auth service](../app/auth/service.py) | [test_block](../tests/test_auth.py), [browser test](../frontend/signup.browser.mjs) |
+| Hide and restore reviews, recalculate public ratings | Done | [Management.tsx](../frontend/Management.tsx), [public listing](../app/reviews/repository.py) | [test_moderation](../tests/test_admin.py) |
+
+Blocking a customer revokes all sessions and recovery grants. Unblocking requires a new login. Admin accounts cannot be targeted. Hidden reviews remain in the author's private history and can be restored without losing their verified purchase association.

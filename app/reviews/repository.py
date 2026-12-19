@@ -26,7 +26,7 @@ def insert(db: Session, review: Review) -> None:
 
 def listing(db: Session, pid: int, page: int) -> tuple[int, float | None, list[Review]]:
     """Compute the rating across all pages before paging the comments."""
-    match = Review.product_id == pid
+    match = (Review.product_id == pid) & Review.hidden.is_(False)
     total, avg = db.execute(
         select(func.count(Review.id), func.avg(Review.rating)).where(match)
     ).one()

@@ -382,3 +382,44 @@ def test_change_password(client: TestClient) -> None:
         ).status_code
         == 200
     )
+
+
+def test_block(client: TestClient) -> None:
+    """Block login and revoke existing sessions, even after reactivation."""
+    from app.auth.service import request_reset
+
+    pair = _login(client)
+    h = _headers(pair)
+    for db in app.dependency_overrides[get_session]():
+        db.add(User(email="staff@example.com", role="admin", password_hash="unused"))
+        db.commit()
+        assert request_reset(db, account["email"])
+    path = "/api/v1/admin/users"
+    app.dependency_overrides[router.get_current_user] = lambda: User(id=2, role="admin")
+    assert client.get(path + "?q=BUYER").json() == [
+        {"email": account["email"], "id": 1, "blocked": False}
+    ]
+    assert client.get(path + "?q=%25").json() == []
+    assert client.put(path + "/2", json={"blocked": True}).status_code == 404
+    assert (
+        client.put(path + "/1", json={"blocked": True, "role": "admin"}).status_code
+        == 422
+    )
+    assert client.put(path + "/1", json={"blocked": True}).status_code == 204
+    app.dependency_overrides.pop(router.get_current_user)
+    assert client.get(root + "me", headers=h).status_code == 401
+    assert client.post(root + "login", json=account).status_code == 403
+    for db in app.dependency_overrides[get_session]():
+        assert not request_reset(db, account["email"])
+        assert db.scalar(select(AuthGrant)) is None
+    app.dependency_overrides[router.get_current_user] = lambda: User(id=2, role="admin")
+    assert client.put(path + "/1", json={"blocked": False}).status_code == 204
+    app.dependency_overrides.pop(router.get_current_user)
+    assert (
+        client.post(
+            root + "refresh", json={"refresh_token": pair["refresh_token"]}
+        ).status_code
+        == 401
+    )
+    assert client.get(root + "me", headers=h).status_code == 401
+    assert _login(client)["access_token"]

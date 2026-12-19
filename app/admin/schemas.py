@@ -17,3 +17,25 @@ class Dashboard(BaseModel):
     low_stock: int
     sales_cents: int
     daily: list[Daily]
+
+
+class Customer(BaseModel):
+    id: int
+    email: str
+    blocked: bool
+
+
+class Comment(BaseModel):
+    id: int
+    product: str
+    rating: int
+    body: str
+    hidden: bool
+
+
+class Access(BaseModel, extra="forbid", strict=True):
+    blocked: bool
+
+
+class Visibility(BaseModel, extra="forbid", strict=True):
+    hidden: bool

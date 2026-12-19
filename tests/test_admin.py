@@ -110,3 +110,34 @@ def test_reviews(shop: tuple[TestClient, Engine]) -> None:
     data = c.get(path).json()
     assert data["total"] == 1 and data["average"] == 4
     assert set(data["items"][0]) == {"rating", "body", "id", "created_at"}
+
+
+def test_moderation(shop: tuple[TestClient, Engine]) -> None:
+    """Keep hidden reviews out of both public comments and ratings."""
+    from app.models import Review
+
+    c, engine = shop
+    with Session(engine) as db:
+        db.add_all(
+            [
+                Review(id=i, user_id=i, product_id=1, rating=i, body="Feedback")
+                for i in [1, 2]
+            ]
+        )
+        db.commit()
+    for route, key in [("admin/reviews", "hidden"), ("admin/users", "blocked")]:
+        assert c.get(route).status_code == 403
+        assert c.put(route + "/1", json={key: True}).status_code == 403
+    _admin()
+    path = "admin/reviews"
+    assert c.get(path + "?page=2").json() == []
+    assert c.get(path).json()[0]["product"] == "Title 1"
+    assert c.put(path + "/99", json={"hidden": True}).status_code == 404
+    assert c.put(path + "/1", json={"hidden": "yes"}).status_code == 422
+    assert c.put(path + "/1", json={"hidden": True}).status_code == 204
+    assert [r["id"] for r in c.get(path + "?hidden=true").json()] == [1]
+    public = "products/1/reviews"
+    data = c.get(public).json()
+    assert data["total"] == 1 and data["average"] == 2 and data["items"][0]["id"] == 2
+    assert c.put(path + "/1", json={"hidden": False}).status_code == 204
+    assert c.get(public).json()["average"] == 1.5

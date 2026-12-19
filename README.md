@@ -133,3 +133,16 @@ npm --prefix frontend run build
 The [deployment build](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/actions/runs/50348869178) passed 41 backend tests and 5 frontend tests with 93.50% backend coverage. CI enforces an 80% backend minimum. See [integration details](docs/guide.md#full-integration-run) and [deployment notes](docs/guide.md#render-portfolio-deployment).
 
 © 2026 Sumeet Kumar Monti. All rights reserved. Third-party dependencies and assets retain their respective licenses.
+
+
+## Step 8 · Admin panel on the feature branch
+
+Use a separate Compose project for this branch to keep its database independent from signup verification. Set ADMIN_SECRET_KEY as described under Step 3B, then run the following from the repository root after stopping any stack using the same ports.
+
+```sh
+docker compose -p admin8 up --build -d
+docker compose -p admin8 exec -T api python -m app.seed
+docker compose -p admin8 exec -T api python -m pytest -q tests/test_admin.py tests/test_auth.py tests/test_catalog.py tests/test_orders.py
+```
+
+Open [admin signup](http://localhost:5173/admin/signup) with your invite or [admin login](http://localhost:5173/admin/login). Use Categories to manage empty categories and Inventory to archive products. Customers lets you find a test account by email, block it and restore access. Reviews lets you hide or restore feedback. Hidden feedback is excluded from public ratings. See the [audit](docs/auth-audit.md) for test evidence.
