@@ -6,28 +6,29 @@ import pytest
 from fastapi.testclient import TestClient
 from redis import Redis, RedisError
 
+from app import mail
 from app.auth import router
 from app.db import settings
 from app.main import app
 
 
-def _quota(monkeypatch: pytest.MonkeyPatch, store: Redis) -> None:
+def _quota(
+    monkeypatch: pytest.MonkeyPatch, store: Redis, path: str = "/api/v1/auth/login"
+) -> None:
     host = uuid4().hex
-    key = f"auth:{host}:/api/v1/auth/login"
+    key = f"auth:{host}:{path}"
     monkeypatch.setattr(router, "cache", store)
     try:
         with TestClient(app, client=(host, 4000)) as client:
             for _ in range(10):
-                response = client.post(
-                    "/api/v1/auth/login", json={"password": "sensitive-demo"}
-                )
+                response = client.post(path, json={"password": "sensitive-demo"})
                 assert response.status_code == 422
                 assert "sensitive-demo" not in response.text
-            denied = client.post("/api/v1/auth/login", json={})
+            denied = client.post(path, json={})
             assert denied.status_code == 429 and denied.headers["Retry-After"] == "60"
             assert 0 < store.ttl(key) <= 60
             store.expire(key, 0)
-            assert client.post("/api/v1/auth/login", json={}).status_code == 422
+            assert client.post(path, json={}).status_code == 422
     finally:
         store.delete(key)
         store.close()
@@ -38,6 +39,7 @@ def test_local_quota(monkeypatch: pytest.MonkeyPatch) -> None:
     from fakeredis import FakeRedis
 
     _quota(monkeypatch, FakeRedis())
+    _quota(monkeypatch, FakeRedis(), "/api/v1/admin/signup")
 
 
 @pytest.mark.integration
@@ -86,7 +88,8 @@ def test_origins_and_authentication() -> None:
 def test_mail_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """A temporary SMTP outage must not expose reset codes in logs."""
     logger = Mock()
-    monkeypatch.setattr(router, "SMTP", Mock(side_effect=OSError("connection lost")))
+    monkeypatch.setattr(settings, "smtp_host", "mailpit")
+    monkeypatch.setattr(mail, "SMTP", Mock(side_effect=OSError("connection lost")))
     monkeypatch.setattr(router.logging.getLogger("shopsphere"), "error", logger)
     router.send_reset("user@example.com", "private-code")
     logger.assert_called_once_with('{"event":"reset_delivery_failed"}')

@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from app import jobs
+from app import jobs, mail
 from app.auth.router import current_user
 from app.db import settings
 from app.main import app
@@ -110,7 +110,9 @@ def test_payment(
         cid = db.scalars(select(Confirmation.id)).one()
         assert db.get(Product, 1).stock == 4
     smtp = Mock()
-    monkeypatch.setattr(jobs, "SMTP", lambda *a, **kw: nullcontext(smtp))
+    monkeypatch.setattr(settings, "smtp_host", "mailpit")
+    monkeypatch.setattr(settings, "smtp_starttls", False)
+    monkeypatch.setattr(mail, "SMTP", lambda *a, **kw: nullcontext(smtp))
     jobs.confirm.run(cid)
     jobs.confirm.run(cid)
     smtp.send_message.assert_called_once()

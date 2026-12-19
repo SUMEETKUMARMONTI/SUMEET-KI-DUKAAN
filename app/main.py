@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 
 from app.admin.router import router as admin_router
+from app.auth.router import invite_router
 from app.auth.router import router as auth_router
 from app.catalog.router import router as catalog_router
 from app.db import get_session, settings
@@ -77,6 +78,7 @@ router.include_router(auth_router)
 router.include_router(catalog_router)
 router.include_router(orders_router)
 router.include_router(payments_router)
+router.include_router(invite_router)
 router.include_router(admin_router)
 router.include_router(reviews_router)
 app.include_router(router)

@@ -1,9 +1,11 @@
 from collections.abc import Iterator
 from pathlib import Path
+from secrets import token_urlsafe
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import create_engine, update
 from sqlalchemy.orm import Session
 
@@ -118,3 +120,30 @@ def test_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """Reject requests over quota."""
     monkeypatch.setattr(router.cache, "eval", Mock(return_value=11))
     assert client.post(root + "login", json=account).status_code == 429
+
+
+def test_invite(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only a valid invite grants access. Reject replay against existing accounts."""
+    path = "/api/v1/admin/signup"
+    secret = token_urlsafe(32)
+    body = {**account, "email": "staff@example.com", "invite_code": secret}
+    monkeypatch.setattr(router.settings, "admin_secret_key", None)
+    assert client.post(path, json=body).status_code == 503
+    monkeypatch.setattr(router.settings, "admin_secret_key", SecretStr(secret))
+    log = Mock()
+    monkeypatch.setattr(router.logging.getLogger("shopsphere"), "warning", log)
+    wrong = token_urlsafe() + "\u2603"
+    rejected = client.post(path, json={**body, "invite_code": wrong})
+    assert rejected.status_code == 403
+    log.assert_called_once_with('{"event":"admin_invite_failed","status":403}')
+    assert secret not in rejected.text
+    assert (
+        client.post(path, json={**body, "email": account["email"]}).status_code == 409
+    )
+    created = client.post(path, json=body)
+    assert created.status_code == 201 and created.json()["role"] == "admin"
+    assert secret not in created.text
+    count = Mock(return_value=11)
+    monkeypatch.setattr(router.cache, "eval", count)
+    assert client.post(path, json=body).status_code == 429
+    assert count.call_args.args[2].endswith(path)

@@ -1,7 +1,6 @@
 import logging
 from email.message import EmailMessage
 from ipaddress import ip_address
-from smtplib import SMTP
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -10,11 +9,11 @@ from redis import Redis, RedisError
 from sqlalchemy.orm import Session
 
 from app.db import get_session, settings
-from app.mail import send_hosted
+from app.mail import deliver
 from app.models import User
 
 from . import service
-from .schemas import Account, Credentials, Pair, Profile, Refresh, Reset
+from .schemas import Account, AdminSignup, Credentials, Pair, Profile, Refresh, Reset
 
 DB = Annotated[Session, Depends(get_session)]
 cache = Redis.from_url(settings.redis_url, socket_timeout=2, socket_connect_timeout=2)
@@ -49,6 +48,13 @@ def limit(request: Request) -> None:
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 write = [Depends(limit)]
+invite_router = APIRouter(tags=["Administration"])
+
+
+@invite_router.post("/admin/signup", status_code=201, dependencies=write)
+def signup(body: AdminSignup, db: DB) -> Profile:
+    """Create an administrator with a valid private invitation."""
+    return service.register_admin(db, body)
 
 
 def current_user(
@@ -109,18 +115,17 @@ def logout(body: Refresh, db: DB) -> None:
 
 
 def send_reset(email: str, token: str) -> None:
-    """Deliver a recovery code to the local SMTP inbox."""
+    """Expose a console OTP only during unconfigured local development."""
+    if not settings.production and not settings.mail_enabled:
+        print(f"Development reset OTP: {token}", flush=True)
+        return
     message = EmailMessage()
     message["To"] = email
     message["From"] = "support@shopsphere.test"
     message["Subject"] = "Reset your SUMEET KI DUKAAN password"
     message.set_content(f"Enter this code within 15 minutes:\n\n{token}\n")
     try:
-        if settings.shop_hosted:
-            send_hosted(message)
-            return
-        with SMTP(settings.smtp_host, 1025, timeout=5) as smtp:
-            smtp.send_message(message)
+        deliver(message)
     except OSError:
         logging.getLogger("shopsphere").error('{"event":"reset_delivery_failed"}')
 
@@ -128,7 +133,7 @@ def send_reset(email: str, token: str) -> None:
 @router.post("/forgot-password", status_code=202, dependencies=write)
 def forgot(body: Account, db: DB, tasks: BackgroundTasks) -> dict[str, str]:
     """Return the same response regardless of account existence."""
-    if settings.shop_hosted and not settings.resend_api_key:
+    if settings.production and not settings.mail_enabled:
         raise HTTPException(503, "Password recovery is unavailable on this demo.")
     token = service.request_reset(db, body.email)
     if token:

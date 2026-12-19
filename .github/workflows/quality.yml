@@ -96,6 +96,7 @@ jobs:
           persist-credentials: false
       - name: Test Render image on an isolated database
         run: |
+          export ADMIN_SECRET_KEY="$(openssl rand -hex 32)"
           export JWT_SECRET="$(openssl rand -hex 32)"
           stack() { docker compose -f compose.yaml -f compose.smoke.yaml "$@"; }
           trap 'stack logs --tail=30 hosted; stack down --volumes' EXIT

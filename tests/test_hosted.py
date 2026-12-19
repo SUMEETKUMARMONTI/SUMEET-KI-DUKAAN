@@ -17,6 +17,7 @@ from app.hosted import build_app
 def test_hosted_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     """Reject implicit signing keys, partial payments and live credentials."""
     for key in (
+        "ADMIN_SECRET_KEY",
         "JWT_SECRET",
         "STRIPE_SECRET_KEY",
         "STRIPE_WEBHOOK_SECRET",
@@ -30,6 +31,11 @@ def test_hosted_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
     monkeypatch.setenv("JWT_SECRET", token_urlsafe(48))
+    for key in ("", token_urlsafe(9), " " * 20):
+        monkeypatch.setenv("ADMIN_SECRET_KEY", key)
+        with pytest.raises(ValidationError, match="ADMIN_SECRET_KEY"):
+            Settings(_env_file=None)
+    monkeypatch.setenv("ADMIN_SECRET_KEY", token_urlsafe(32))
     assert Settings(_env_file=None).database_url.startswith("postgresql+psycopg://")
     for key in ["sk_live_", "sk_test_"]:
         monkeypatch.setenv("STRIPE_SECRET_KEY", key + token_urlsafe())

@@ -37,14 +37,9 @@ Use [Swagger](http://localhost:8000/docs) under /api/v1/auth. Use disposable loc
 
 1. POST /register and POST /login with the same JSON, for example `{"email":"buyer@example.com","password":"local-example-12345"}`. Passwords must contain 12–128 characters.
 2. Paste the access token into Authorize. GET /me returns your profile. GET /admin returns 403 for customers.
-3. To test admin access locally, run the following only for your own disposable account and retry GET /admin.
-
-```sh
-docker compose exec db psql -U postgres -d shop -c "UPDATE users SET role='admin' WHERE email='buyer@example.com';"
-```
-
+3. Follow [Step 3B](../README.md#step-3b--admin-invites) to create a separate invited admin. Sign in with that account and verify GET /admin returns 200.
 4. POST /refresh with `{"refresh_token":"..."}`. Save the new pair. POST /logout with the latest refresh token. GET /me should now return 401.
-5. POST /forgot-password with just the email field. Copy the code from Mailpit into POST /reset-password with fields token and new_password. Log in again with the new password.
+5. POST /forgot-password with just the email field. Copy the code from your configured inbox or local development console into POST /reset-password with fields token and new_password. Log in again with the new password.
 6. To check Redis, send 11 POST /forgot-password requests within a minute for an unregistered email. Expect 429 once the per-IP, per-route quota of 10 writes is exceeded. Redis outages return 503 for writes.
 
 ### Session design
@@ -167,7 +162,7 @@ The client keeps JWTs in memory and shares a refresh request across concurrent 4
 
 ## Admin dashboard and reviews
 
-Start Compose and load the catalog as described above. Register a dedicated local operator, then use the development role promotion command in the authentication walkthrough with that account’s email. Sign out and back in to refresh navigation. Open Account → Store dashboard. Keep a separate customer for checkout.
+Start Compose and load the catalog as described above. Create a dedicated operator through POST /api/v1/admin/signup using a private invite code. Sign out and back in to refresh navigation. Open Account → Store dashboard. Keep a separate customer for checkout.
 
 - Overview shows gross merchandise sales over 7, 30 or 90 UTC calendar days by order placement date. Only paid, shipped and delivered orders count. Customer and order counts are all-time. Hover, focus or tap a bar for the daily amount and purchase count. Empty dates have zero sales.
 - Inventory includes archived records. The low-stock alert includes published items with five or fewer units. Edit an item and uncheck Published to archive it. Recheck to restore it. The editor sends expected_stock so a concurrent inventory change rejects a stale save with 409. Reopen the editor before retrying.
@@ -231,7 +226,7 @@ Coverage catches untested paths while explicit assertions verify the outcomes. T
 
 ## Render portfolio deployment
 
-[Launch the Blueprint](https://render.com/deploy?repo=https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN) from this repository. Review all three free plans and the region before applying. Keep the database and Key Value private. The Blueprint generates the JWT secret and connects the internal URLs. Automatic deploys follow passing checks. Use one web instance only.
+[Launch the Blueprint](https://render.com/deploy?repo=https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN) from this repository. Review all three free plans and the region before applying. Keep the database and Key Value private. The Blueprint generates independent admin invite and JWT secrets and connects the internal URLs. Automatic deploys follow passing checks. Use one web instance only.
 
 - Dockerfile.render compiles the React app, installs only runtime dependencies and serves static files and FastAPI on the same origin. Render terminates HTTPS. Startup applies migrations and adds missing seed products. Check /health, /docs and /api/v1/products on the assigned domain.
 - The demo runs one Celery solo worker with a 30-second dispatcher inside the web service. On the free plan, sleep pauses dispatch and unpaid order cleanup until the next wake. The first request may be slow. A separate always-on worker and scheduler are preferable for production.

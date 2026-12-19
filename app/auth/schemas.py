@@ -15,6 +15,10 @@ class Credentials(Account):
     password: SecretStr = Field(min_length=12, max_length=128)
 
 
+class AdminSignup(Credentials):
+    invite_code: SecretStr = Field(max_length=1024)
+
+
 class Profile(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

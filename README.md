@@ -35,6 +35,27 @@ Open the [store](http://localhost:5173), [Swagger UI](http://localhost:8000/docs
 
 No payment keys are needed for browsing. See the [Stripe walkthrough](docs/guide.md#stripe-sandbox-walkthrough) for optional .env settings and the [admin guide](docs/guide.md#admin-dashboard-and-reviews) for local role setup.
 
+## Step 3B · Admin invites
+
+Public registration always creates a customer. A private `ADMIN_SECRET_KEY` prevents anyone without an invitation from registering as an admin. Generate a separate key with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and save it in the ignored root `.env`. Never put it in Vite settings, source control or a URL. Render generates its own key.
+
+After restarting the API, use [Swagger](http://localhost:8000/docs) to POST `/api/v1/admin/signup` with a new `email`, a 12–128 character `password` and the key as `invite_code`. Successful signup returns 201. The shared code is reusable until rotated. Rotate it after onboarding. Existing customers cannot be promoted through signup.
+
+The API uses `secrets.compare_digest`, logs rejected comparisons without credentials and limits signup to 10 requests per IP per minute via Redis. A blank key disables signup in development. `ENVIRONMENT=production` or `SHOP_HOSTED=true` requires at least 16 non-padding characters at startup.
+
+## Step 4 · Email setup
+
+Choose one profile in the root `.env` using [.env.example](.env.example). Both password resets and order confirmations use the same transport.
+
+| Provider | SMTP_HOST | SMTP_PORT | SMTP_USER | SMTP_PASSWORD | SMTP_STARTTLS |
+| --- | --- | --- | --- | --- | --- |
+| [Mailtrap free sandbox](https://docs.mailtrap.io/email-sandbox/setup) | sandbox.smtp.mailtrap.io | 2525 | Sandbox inbox username | Sandbox inbox password | true |
+| [Gmail](https://support.google.com/accounts/answer/185833) | smtp.gmail.com | 587 | Full Gmail address | 16-character app password without spaces | true |
+
+Mailtrap captures messages in its sandbox. Gmail delivers to real recipients. Enable Google 2-Step Verification and create an app password if your account supports it. Keep your regular password private. Use a test account you control.
+
+Run `docker compose up -d --build api worker` after changing settings. Register, then choose **Forgot password** and check the selected inbox. Compose defaults to Mailpit when SMTP_HOST is omitted. Explicitly set `SMTP_HOST=` and clear SMTP credentials to see the reset OTP in `docker compose logs -f api` in development only. Protect those logs. Production without a provider returns 503 for recovery and keeps receipts queued. Delivery failures never print codes.
+
 ## Tech stack
 
 - **API** — Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic and PostgreSQL 16

@@ -1,13 +1,12 @@
 from datetime import UTC, datetime
 from email.message import EmailMessage
-from smtplib import SMTP
 
 from celery import Celery
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.db import engine, settings
-from app.mail import send_hosted
+from app.mail import deliver
 from app.orders.service import transition
 from app.payments import repository as repo
 from app.payments.service import TTL
@@ -23,11 +22,7 @@ celery.conf.update(
 def dispatch() -> None:
     """Redispatch pending work so broker outages do not lose confirmations."""
     with Session(engine) as db:
-        receipts = (
-            repo.waiting(db)
-            if not settings.shop_hosted or settings.resend_api_key
-            else []
-        )
+        receipts = repo.waiting(db) if settings.mail_enabled else []
         orders = repo.expired(db, datetime.now(UTC) - TTL)
     for cid in receipts:
         confirm.delay(cid)
@@ -61,7 +56,7 @@ def expire(oid: int) -> None:
     name="shop.confirm", autoretry_for=(OSError,), retry_backoff=True, max_retries=3
 )
 def confirm(cid: int) -> None:
-    """Deliver one paid-order email to the development SMTP inbox."""
+    """Deliver one paid-order email using the configured transport."""
     with Session(engine) as db:
         row = repo.delivery(db, cid)
         if not row:
@@ -75,10 +70,6 @@ def confirm(cid: int) -> None:
         msg.set_content(
             f"Thank you for your order! We received {order.currency} {order.total_cents//100}.{order.total_cents%100:02d} for order #{order.id}."
         )
-        if settings.shop_hosted:
-            send_hosted(msg)
-        else:
-            with SMTP(settings.smtp_host, 1025, timeout=5) as smtp:
-                smtp.send_message(msg)
+        deliver(msg)
         receipt.sent_at = datetime.now(UTC)
         db.commit()

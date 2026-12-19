@@ -1,3 +1,5 @@
+import logging
+import secrets
 from hashlib import sha256
 from secrets import compare_digest, token_urlsafe
 from threading import BoundedSemaphore
@@ -14,7 +16,7 @@ from app.db import settings
 from app.models import AuthGrant, User
 
 from . import repository as repo
-from .schemas import Credentials, Pair, Profile, Reset
+from .schemas import AdminSignup, Credentials, Pair, Profile, Reset
 
 hasher = PasswordHasher()
 _dummy = hasher.hash(token_urlsafe())
@@ -83,11 +85,30 @@ def authenticate(db: Session, token: str, kind: str) -> tuple[User, AuthGrant]:
 
 
 def register(db: Session, body: Credentials) -> Profile:
-    """Only trusted operators may assign elevated roles."""
+    """Keep public registration customer-only."""
+    return _create_account(db, body, "customer")
+
+
+def register_admin(db: Session, body: AdminSignup) -> Profile:
+    """Validate the private invite before looking up or hashing an account."""
+    key = settings.admin_secret_key
+    if not key:
+        raise HTTPException(503, "Admin signup is disabled")
+    if not secrets.compare_digest(
+        body.invite_code.get_secret_value().encode(), key.get_secret_value().encode()
+    ):
+        logging.getLogger("shopsphere").warning(
+            '{"event":"admin_invite_failed","status":403}'
+        )
+        raise HTTPException(403, "Invalid invite code")
+    return _create_account(db, body, "admin")
+
+
+def _create_account(db: Session, body: Credentials, role: str) -> Profile:
     user = User(
         email=body.email.lower(),
         password_hash=_hash(body.password.get_secret_value()),
-        role="customer",
+        role=role,
     )
     try:
         repo.save(db, user)
