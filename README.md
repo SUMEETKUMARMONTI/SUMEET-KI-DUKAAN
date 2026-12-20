@@ -37,7 +37,7 @@ No payment keys are needed for browsing. See the [Stripe walkthrough](docs/guide
 
 ## Step 6 preview · Email verification
 
-This branch requires new customers and invited admins to verify their email before signing in. The public links below still run Step 5. Test locally with [Mailpit](http://localhost:8025) and the [verification walkthrough](docs/guide.md#step-6--signup-verification-on-the-feature-branch). Configure an outbound sender before rolling out this change.
+This branch requires new customers and invited admins to verify their email before signing in. Test locally with [Mailpit](http://localhost:8025) and the [verification walkthrough](docs/guide.md#step-6--signup-verification-on-the-feature-branch). Configure an outbound sender before rolling out this change.
 
 ## Sign in and sign up
 
@@ -67,7 +67,7 @@ Choose one profile in the root `.env` using [.env.example](.env.example). Both p
 
 Verify a sender under [Brevo senders](https://app.brevo.com/senders) and confirm transactional sending is enabled. Set EMAIL_FROM to the verified address and use the SMTP login and key from the SMTP & API settings. A free mailbox may appear under a Brevo-managed domain. Send a test to your own inbox first and check both receipt and delivery logs. Never commit the key or put it in Vite settings.
 
-For an isolated local test, use the Brevo example in .env.example, stop any conflicting stack, then run `docker compose -p mailcheck up -d --build api storefront`. Use only your own test address at /signup and confirm the code completes verification. Keep the worker stopped during this check. Restore Mailpit before running the automated suite. Before enabling delivery on Render, review pending confirmations since starting the worker can dispatch queued receipts.
+For an isolated local test, use the Brevo example in .env.example, stop any conflicting stack, then run `docker compose -p mailcheck up -d --build api storefront`. Use only your own test address at /signup and confirm the code completes verification. Keep the worker stopped during this check. Restore Mailpit before running the automated suite. Migration 0010 holds unsent legacy receipts for manual review. Its log reports the number held. Set BREVO_PREFLIGHT=1 on Render for the initial rollout to check SMTP authentication before migrations, then remove it so later cold starts are independent of Brevo availability.
 
 ### Local testing
 
@@ -147,7 +147,7 @@ The [deployment build](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/acti
 
 ## Integrated release checks
 
-The integration branch combines signup verification with the customer and admin panels. It is separate from the live store. Use a fresh Compose project to test this branch after stopping any other stack using the same ports. Configure the admin invite as described in Step 3B and leave SMTP_HOST unset for [Mailpit](http://localhost:8025).
+The integration branch combines signup verification with the customer and admin panels. Use a fresh Compose project to test this branch after stopping any other stack using the same ports. Configure the admin invite as described in Step 3B and leave SMTP_HOST unset for [Mailpit](http://localhost:8025).
 
 ```sh
 docker compose -p integrated up --build -d

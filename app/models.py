@@ -140,6 +140,7 @@ class AuthGrant(Entity):
 
 class Confirmation(Entity):
     __tablename__ = "confirmations"
+    held: Mapped[bool] = mapped_column(server_default=false())
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

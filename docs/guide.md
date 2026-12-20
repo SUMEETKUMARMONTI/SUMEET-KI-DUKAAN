@@ -62,7 +62,7 @@ Run `docker compose exec api python -m pytest tests/test_auth.py -k login_roles 
 
 ### Step 6 · Signup verification on the feature branch
 
-The public store stays on Step 5 until an email provider is ready. In this branch, run `docker compose up --build -d`, then use [signup](http://localhost:5173/signup) or [admin signup](http://localhost:5173/admin/signup). Use a separate email for each account. Find the six-digit code in [Mailpit](http://localhost:8025). If you explicitly set SMTP_HOST to an empty value without a provider, look in the development API console. Enter the code on [Verify email](http://localhost:5173/verify-email), then sign in on the appropriate page. Signing in with valid pending credentials also opens verification.
+In this branch, run `docker compose up --build -d`, then use [signup](http://localhost:5173/signup) or [admin signup](http://localhost:5173/admin/signup). Use a separate email for each account. Find the six-digit code in [Mailpit](http://localhost:8025). If you explicitly set SMTP_HOST to an empty value without a provider, look in the development API console. Enter the code on [Verify email](http://localhost:5173/verify-email), then sign in on the appropriate page. Signing in with valid pending credentials also opens verification.
 
 - POST /api/v1/auth/verify-email takes email and a six-digit code string, including any leading zero. Success returns 204. The code is consumed and no session is issued until sign-in.
 - POST /api/v1/auth/resend-otp takes email. A new code replaces the old one after a 60-second cooldown. The server enforces the cooldown across refreshes.

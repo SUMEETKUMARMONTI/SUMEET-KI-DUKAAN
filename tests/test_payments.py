@@ -17,7 +17,7 @@ from app.auth.router import get_current_user
 from app.db import settings
 from app.main import app
 from app.models import Confirmation, Order, Product, User
-from app.payments import gateway
+from app.payments import gateway, repository
 
 from .test_orders import address
 
@@ -113,6 +113,16 @@ def test_payment(
     monkeypatch.setattr(settings, "smtp_host", "mailpit")
     monkeypatch.setattr(settings, "smtp_starttls", False)
     monkeypatch.setattr(mail, "SMTP", lambda *a, **kw: nullcontext(smtp))
+    with Session(engine) as db:
+        assert repository.waiting(db) == [cid]
+        db.get(Confirmation, cid).held = True
+        db.commit()
+        assert repository.waiting(db) == []
+    jobs.confirm.run(cid)
+    smtp.send_message.assert_not_called()
+    with Session(engine) as db:
+        db.get(Confirmation, cid).held = False
+        db.commit()
     jobs.confirm.run(cid)
     jobs.confirm.run(cid)
     smtp.send_message.assert_called_once()

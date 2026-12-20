@@ -39,12 +39,22 @@ def test_merge_upgrade(
             )
         if start == "0008":
             conn.execute(text("UPDATE users SET blocked=TRUE"))
+        conn.execute(
+            text(
+                "INSERT INTO orders (user_id,status,shipping_address,total_cents) VALUES (1,'paid','Test street',250)"
+            )
+        )
+        conn.execute(text("INSERT INTO confirmations (order_id) VALUES (1)"))
     command.upgrade(config, "head")
     command.upgrade(config, "head")
     with engine.begin() as conn:
         assert conn.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalars().all() == ["0009"]
+        ).scalars().all() == ["0010"]
+        assert (
+            conn.scalar(text("SELECT held FROM confirmations WHERE sent_at IS NULL"))
+            == 1
+        )
         row = conn.execute(text("SELECT * FROM users")).mappings().one()
         assert bool(row["blocked"]) == (start == "0008")
         assert bool(row["is_verified"]) == (start != "0006")

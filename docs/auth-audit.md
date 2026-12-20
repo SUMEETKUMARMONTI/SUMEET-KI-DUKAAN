@@ -16,7 +16,7 @@ Baseline [2cacd08](https://github.com/SUMEETKUMARMONTI/SUMEET-KI-DUKAAN/tree/2ca
 
 ## Remediation record
 
-The integrated branch includes steps 1 through 9. Production remains on Step 5. [Migration 0009](../migrations/versions/0009_integrated_auth.py) joins 0006 and 0008. [Upgrade tests](../tests/test_integrated_migrations.py) exercise 0005, 0006, 0007 and 0008 and repeat the upgrade. [Role tests](../tests/test_auth.py) cover customer and admin endpoints, including the new panel routes. [Browser tests](../frontend/signup.browser.mjs) verify both signup flows with Mailpit before exercising their panels.
+The integrated branch includes steps 1 through 9. [Migration 0009](../migrations/versions/0009_integrated_auth.py) joins 0006 and 0008. [Upgrade tests](../tests/test_integrated_migrations.py) exercise 0005, 0006, 0007 and 0008 and repeat the upgrade. [Role tests](../tests/test_auth.py) cover customer and admin endpoints, including the new panel routes. [Browser tests](../frontend/signup.browser.mjs) verify both signup flows with Mailpit before exercising their panels.
 
 ### Step 1
 
@@ -56,7 +56,7 @@ The route matrix exercises 401 without credentials and 403 for the wrong role, p
 
 [User state](../app/models.py) and [migration 0006](../migrations/versions/0006_signup_verification.py) support pending signups. [Server checks](../app/auth/service.py) enforce single-use hashed codes, 10-minute expiry, five attempts, a 60-second resend cooldown, and login and token restrictions. [Delivery](../app/auth/router.py) uses the configured email provider or development console. The [six-box form](../frontend/VerifyEmail.tsx) supports keyboard input, paste and auto-advance.
 
-See [test_signup_otp, test_otp_limits and test_otp_no_provider](../tests/test_auth.py) and the [Mailpit browser flow](../frontend/signup.browser.mjs). This branch does not enable verification on the public deployment.
+See [test_signup_otp, test_otp_limits and test_otp_no_provider](../tests/test_auth.py) and the [Mailpit browser flow](../frontend/signup.browser.mjs).
 
 
 ### Step 7 · Customer panel
@@ -100,4 +100,4 @@ Blocking a customer revokes all sessions and recovery grants. Unblocking require
 | Rate limits, development console and delivery failure | Done | [auth router](../app/auth/router.py) | [test_local_quota, test_redis_quota, test_signup_delivery](../tests/test_security.py), [test_otp_no_provider](../tests/test_auth.py) |
 | Six boxes, paste, backspace, error recovery, early resend, pending login redirect and verified login | Done | [verification form](../frontend/VerifyEmail.tsx), [routing](../frontend/main.tsx) | [customer and admin Mailpit browser journeys](../frontend/signup.browser.mjs) |
 
-Run the integration job in [quality.yml](../.github/workflows/quality.yml) for isolated PostgreSQL, Redis and Mailpit. Production email setup is pending. The browser test uses local inboxes exclusively.
+Run the integration job in [quality.yml](../.github/workflows/quality.yml) for isolated PostgreSQL, Redis and Mailpit.  The browser test uses local inboxes exclusively.

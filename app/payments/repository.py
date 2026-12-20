@@ -40,7 +40,11 @@ def expired(db: Session, cutoff: datetime) -> list[int]:
 def waiting(db: Session) -> list[int]:
     """Find unsent receipts, including interrupted attempts."""
     return list(
-        db.scalars(select(Confirmation.id).where(Confirmation.sent_at.is_(None)))
+        db.scalars(
+            select(Confirmation.id).where(
+                Confirmation.sent_at.is_(None), Confirmation.held.is_(False)
+            )
+        )
     )
 
 
@@ -50,7 +54,11 @@ def delivery(db: Session, cid: int) -> tuple[Confirmation, Order, str] | None:
         select(Confirmation, Order, User.email)
         .join(Order, Order.id == Confirmation.order_id)
         .join(User, User.id == Order.user_id)
-        .where(Confirmation.id == cid, Confirmation.sent_at.is_(None))
+        .where(
+            Confirmation.id == cid,
+            Confirmation.sent_at.is_(None),
+            Confirmation.held.is_(False),
+        )
         .with_for_update(of=Confirmation, skip_locked=True)
     ).first()
     return (row[0], row[1], row[2]) if row else None

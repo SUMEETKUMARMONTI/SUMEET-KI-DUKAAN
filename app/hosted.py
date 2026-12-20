@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import RequestResponseEndpoint
 
 from app.db import settings
+from app.mail import check_rollout_mail
 
 
 async def _dispatch(worker: asyncio.subprocess.Process) -> None:
@@ -109,6 +110,8 @@ def main() -> None:
     """Apply migrations and seed missing demo products before accepting traffic."""
     if not settings.shop_hosted:
         raise RuntimeError("Hosted settings required")
+    if os.getenv("BREVO_PREFLIGHT") == "1":
+        check_rollout_mail()
     for module, args in [("alembic", ["upgrade", "head"]), ("app.seed", [])]:
         subprocess.run([sys.executable, "-m", module, *args], check=True)
     uvicorn.run(

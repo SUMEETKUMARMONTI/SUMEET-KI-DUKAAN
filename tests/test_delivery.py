@@ -88,6 +88,11 @@ def test_brevo_signup(monkeypatch: pytest.MonkeyPatch) -> None:
     smtp = Mock()
     connect = Mock(return_value=nullcontext(smtp))
     monkeypatch.setattr(mail, "SMTP", connect)
+    mail.check_rollout_mail()
+    smtp.login.assert_called_once_with(login, key)
+    smtp.send_message.assert_not_called()
+    smtp.reset_mock()
+    connect.reset_mock()
     send_signup("buyer@example.com", "012345")
     connect.assert_called_once_with("smtp-relay.brevo.com", 2525, timeout=8)
     assert [call[0] for call in smtp.method_calls] == [

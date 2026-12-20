@@ -19,6 +19,10 @@ def deliver(message: EmailMessage) -> None:
     )
     if sender:
         message.replace_header("From", sender)
+    _smtp(message)
+
+
+def _smtp(message: EmailMessage | None) -> None:
     try:
         with SMTP(settings.smtp_host, settings.smtp_port, timeout=8) as smtp:
             if settings.smtp_starttls:
@@ -27,9 +31,17 @@ def deliver(message: EmailMessage) -> None:
                 smtp.login(
                     settings.smtp_user, settings.smtp_password.get_secret_value()
                 )
-            smtp.send_message(message)
+            if message is not None:
+                smtp.send_message(message)
     except (OSError, ValueError):
         raise OSError("SMTP delivery failed") from None
+
+
+def check_rollout_mail() -> None:
+    """Verify deployment credentials without sending any message."""
+    if settings.smtp_host != "smtp-relay.brevo.com" or not settings.mail_enabled:
+        raise RuntimeError("Brevo configuration missing")
+    _smtp(None)
 
 
 def send_hosted(message: EmailMessage) -> None:
