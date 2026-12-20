@@ -10,7 +10,6 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Heart,
-  Package,
 } from "lucide-react";
 import {
   api,
@@ -36,10 +35,12 @@ import { DemoScreen } from "./DemoPayment";
 import Payment from "./Payment";
 import Admin from "./Admin";
 import Reviews from "./Reviews";
-import slugs from "./slugs.json";
+import Home from "./Home";
+import Photo from "./Photo";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 import "./system.css";
+import "./home.css";
 import { Navbar, Footer } from "./StoreShell";
 import { Toast, Skeleton, EmptyState, Pagination } from "./ui";
 
@@ -68,33 +69,8 @@ const initial = {
   max_price: "",
   in_stock: "",
 };
-function Photo({ p, index = 0 }: { p: Product; index?: number }) {
-  const i = slugs.indexOf(p.slug),
-    [bad, set] = useState(false);
-  if (p.images[index] && !bad)
-    return (
-      <img
-        src={p.images[index]}
-        alt={p.name}
-        onError={() => set(true)}
-        referrerPolicy="no-referrer"
-      />
-    );
-  if (i < 0) return <Package size={60} />;
-  return (
-    <div
-      className="photo"
-      role="img"
-      aria-label={p.name}
-      style={{
-        backgroundImage: "url(/" + Math.floor(i / 25) + ".png)",
-        backgroundPosition:
-          (i % 5) * 25 + "% " + (Math.floor(i / 5) % 5) * 25 + "%",
-      }}
-    />
-  );
-}
 function App() {
+  const [landing, setLanding] = useState(true);
   const [verification, setVerification] = useState<{
     email: string;
     portal: LoginPage;
@@ -240,6 +216,7 @@ function App() {
     };
   }, [f]);
   const browse = (changes: Partial<typeof initial>, scroll = true) => {
+    setLanding(!scroll);
     go("shop");
     setFilters({ ...f, page: 1, ...changes });
     if (scroll) requestAnimationFrame(() => grid.current?.scrollIntoView());
@@ -502,6 +479,10 @@ function App() {
     "reset-password": "Reset password",
   };
   const links = {
+    all: () => {
+      setSearch("");
+      browse(initial);
+    },
     home,
     saved: () => go("saved"),
     orders: email && !admin ? () => history() : undefined,
@@ -532,176 +513,165 @@ function App() {
       <main className="wrap">
         {view === "shop" ? (
           <>
-            {!f.category &&
-              !f.q &&
-              f.page === 1 &&
-              !f.in_stock &&
-              !f.min_price &&
-              !f.max_price && (
-                <>
-                  <aside
-                    className="welcome"
-                    aria-label="A welcome from Sumeet Kumar Monti"
-                  >
-                    <span className="portrait">
-                      <img
-                        src="/sumeet.png"
-                        alt="Sumeet Kumar Monti"
-                        width="720"
-                        height="720"
-                      />
-                    </span>
-                    <div>
-                      <strong lang="hi-Latn">
-                        Hamari dukaan mein aapka swagat hai!
-                      </strong>
-                      <p>For us, every customer is like God.</p>
-                    </div>
-                  </aside>
-                  <section className="hero">
-                    <div className="art" />
-                    <div className="copy">
-                      <small>THE AUDIO EDIT</small>
-                      <h1>
-                        Find your
-                        <br />
-                        sound.
-                      </h1>
-                      <button
-                        className="primary"
-                        onClick={() =>
-                          browse({ ...initial, category: "audio" })
-                        }
-                      >
-                        Shop audio <ArrowRight size={18} />
-                      </button>
-                    </div>
-                  </section>
-                </>
-              )}
-            <section ref={grid} className="catalog">
-              <div className="row">
-                <h2>
-                  {f.q
-                    ? "Results for “" + f.q + "”"
-                    : f.category
-                      ? categories.find((c) => c.slug === f.category)?.name
-                      : "Shop essentials"}
-                </h2>
-                <div className="tools">
-                  <button
-                    className="pill"
-                    aria-expanded={filters}
-                    onClick={() => setFiltersOpen(!filters)}
-                  >
-                    <SlidersHorizontal size={16} />
-                    Filters
-                  </button>
-                  <label className="pill">
-                    <select
-                      aria-label="Sort products"
-                      value={f.sort}
-                      onChange={(e) => browse({ sort: e.target.value })}
-                    >
-                      <option value="featured">Featured</option>
-                      <option value="newest">Newest</option>
-                      <option value="price_asc">Price: low to high</option>
-                      <option value="price_desc">Price: high to low</option>
-                      <option value="name">Name</option>
-                    </select>
-                    <ChevronDown size={15} />
-                  </label>
-                </div>
-              </div>
-              <div className="tabs">
-                {[{ name: "All products", slug: "" }, ...categories].map(
-                  (c) => (
-                    <button
-                      key={c.slug}
-                      className={
-                        "pill " + (f.category === c.slug ? "selected" : "")
-                      }
-                      onClick={() => browse({ category: c.slug })}
-                    >
-                      {c.name}
-                    </button>
-                  ),
-                )}
-              </div>
-              {filters && (
-                <form
-                  className="filters"
-                  key={JSON.stringify(f)}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const d = new FormData(e.currentTarget);
-                    const cents = (key: string) =>
-                      d.get(key)
-                        ? String(Math.round(Number(d.get(key)) * 100))
-                        : "";
-                    browse({
-                      min_price: cents("min"),
-                      max_price: cents("max"),
-                      in_stock: d.has("stock") ? "true" : "",
-                    });
-                  }}
+            {landing ? (
+              <Home
+                categories={categories}
+                products={list}
+                loading={loading}
+                failure={failure}
+                retry={home}
+                show={show}
+                cards={cards}
+                shop={(category = "", sort = "featured") => {
+                  setSearch("");
+                  browse({ ...initial, category, sort });
+                }}
+              >
+                <aside
+                  className="welcome"
+                  aria-label="A welcome from Sumeet Kumar Monti"
                 >
-                  {["min", "max"].map((v, i) => (
-                    <label key={v}>
-                      {i ? "Maximum" : "Minimum"} ₹
-                      <input
-                        type="number"
-                        name={v}
-                        min="0"
-                        step=".01"
-                        defaultValue={
-                          (i ? f.max_price : f.min_price)
-                            ? Number(i ? f.max_price : f.min_price) / 100
-                            : ""
-                        }
-                      />
+                  <span className="portrait">
+                    <img
+                      src="/sumeet.png"
+                      alt="Sumeet Kumar Monti"
+                      width="720"
+                      height="720"
+                    />
+                  </span>
+                  <div>
+                    <strong lang="hi-Latn">
+                      Hamari dukaan mein aapka swagat hai!
+                    </strong>
+                    <p>For us, every customer is like God.</p>
+                  </div>
+                </aside>
+              </Home>
+            ) : (
+              <section ref={grid} className="catalog">
+                <div className="row">
+                  <h2>
+                    {f.q
+                      ? "Results for “" + f.q + "”"
+                      : f.category
+                        ? categories.find((c) => c.slug === f.category)?.name
+                        : "Shop essentials"}
+                  </h2>
+                  <div className="tools">
+                    <button
+                      className="pill"
+                      aria-expanded={filters}
+                      onClick={() => setFiltersOpen(!filters)}
+                    >
+                      <SlidersHorizontal size={16} />
+                      Filters
+                    </button>
+                    <label className="pill">
+                      <select
+                        aria-label="Sort products"
+                        value={f.sort}
+                        onChange={(e) => browse({ sort: e.target.value })}
+                      >
+                        <option value="featured">Featured</option>
+                        <option value="newest">Newest</option>
+                        <option value="price_asc">Price: low to high</option>
+                        <option value="price_desc">Price: high to low</option>
+                        <option value="name">Name</option>
+                      </select>
+                      <ChevronDown size={15} />
                     </label>
-                  ))}
-                  <label>
-                    <input
-                      type="checkbox"
-                      name="stock"
-                      defaultChecked={!!f.in_stock}
-                    />{" "}
-                    In stock
-                  </label>
-                  <button className="primary">Apply</button>
-                  <button type="button" onClick={home}>
-                    Reset
-                  </button>
-                </form>
-              )}
-              {loading ? (
-                <Skeleton />
-              ) : failure ? (
-                <div>
-                  {failure}{" "}
-                  <button className="underline" onClick={home}>
-                    Retry
-                  </button>
+                  </div>
                 </div>
-              ) : total ? (
-                cards(list)
-              ) : (
-                <EmptyState title="No matching products.">
-                  <button className="underline" onClick={home}>
-                    Clear filters
-                  </button>
-                </EmptyState>
-              )}
-              {!loading && !failure && total > 12 && (
-                <Pagination
-                  page={f.page}
-                  pages={Math.ceil(total / 12)}
-                  onPage={(page) => browse({ page })}
-                />
-              )}
-            </section>
+                <div className="tabs">
+                  {[{ name: "All products", slug: "" }, ...categories].map(
+                    (c) => (
+                      <button
+                        key={c.slug}
+                        className={
+                          "pill " + (f.category === c.slug ? "selected" : "")
+                        }
+                        onClick={() => browse({ category: c.slug })}
+                      >
+                        {c.name}
+                      </button>
+                    ),
+                  )}
+                </div>
+                {filters && (
+                  <form
+                    className="filters"
+                    key={JSON.stringify(f)}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const d = new FormData(e.currentTarget);
+                      const cents = (key: string) =>
+                        d.get(key)
+                          ? String(Math.round(Number(d.get(key)) * 100))
+                          : "";
+                      browse({
+                        min_price: cents("min"),
+                        max_price: cents("max"),
+                        in_stock: d.has("stock") ? "true" : "",
+                      });
+                    }}
+                  >
+                    {["min", "max"].map((v, i) => (
+                      <label key={v}>
+                        {i ? "Maximum" : "Minimum"} ₹
+                        <input
+                          type="number"
+                          name={v}
+                          min="0"
+                          step=".01"
+                          defaultValue={
+                            (i ? f.max_price : f.min_price)
+                              ? Number(i ? f.max_price : f.min_price) / 100
+                              : ""
+                          }
+                        />
+                      </label>
+                    ))}
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="stock"
+                        defaultChecked={!!f.in_stock}
+                      />{" "}
+                      In stock
+                    </label>
+                    <button className="primary">Apply</button>
+                    <button type="button" onClick={home}>
+                      Reset
+                    </button>
+                  </form>
+                )}
+                {loading ? (
+                  <Skeleton />
+                ) : failure ? (
+                  <div>
+                    {failure}{" "}
+                    <button className="underline" onClick={home}>
+                      Retry
+                    </button>
+                  </div>
+                ) : total ? (
+                  cards(list)
+                ) : (
+                  <EmptyState title="No matching products.">
+                    <button className="underline" onClick={home}>
+                      Clear filters
+                    </button>
+                  </EmptyState>
+                )}
+                {!loading && !failure && total > 12 && (
+                  <Pagination
+                    page={f.page}
+                    pages={Math.ceil(total / 12)}
+                    onPage={(page) => browse({ page })}
+                  />
+                )}
+              </section>
+            )}
           </>
         ) : (
           <>

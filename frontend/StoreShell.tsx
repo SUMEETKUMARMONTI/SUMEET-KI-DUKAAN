@@ -22,6 +22,7 @@ import { api, money, type Product } from "./api";
 import { Badge, Button, Dropdown, Input, Modal } from "./ui";
 
 type Links = {
+  all: () => void;
   home: () => void;
   account: () => void;
   saved: () => void;
@@ -158,7 +159,7 @@ function Suggestions({ query, change, submit, show, home }: Props) {
   );
 }
 export function Navbar(props: Props) {
-  const { home, account, bag, saved, orders, count, signedIn } = props;
+  const { all, home, account, bag, saved, orders, count, signedIn } = props;
   const [drawer, set] = useState(false);
   const links = (
     <>
@@ -218,7 +219,7 @@ export function Navbar(props: Props) {
         {drawer && (
           <Modal drawer title="Menu" close={() => set(false)}>
             <div className="drawer-links" onClick={() => set(false)}>
-              <button onClick={home}>Shop all</button>
+              <button onClick={all}>Shop all</button>
               {links}
             </div>
           </Modal>
@@ -227,7 +228,7 @@ export function Navbar(props: Props) {
     </header>
   );
 }
-export function Footer({ home, account, saved, orders }: Links) {
+export function Footer({ all, account, saved, orders }: Links) {
   const [preview, set] = useState(false);
   return (
     <footer className="store-footer">
@@ -271,7 +272,7 @@ export function Footer({ home, account, saved, orders }: Links) {
           </div>
           <div>
             <h3>Explore</h3>
-            <button onClick={home}>Shop all</button>
+            <button onClick={all}>Shop all</button>
             <button onClick={saved}>My wishlist</button>
             <button onClick={account}>My account</button>
             {orders && <button onClick={orders}>View orders</button>}
@@ -304,7 +305,8 @@ export function Footer({ home, account, saved, orders }: Links) {
               e.currentTarget.reset();
             }}
           >
-            <h3>Store newsletter</h3>
+            <h3>The weekly edit</h3>
+            <p>Preview our newsletter with new arrivals and daily picks.</p>
             <div className="signup-row">
               <Input
                 label="Email address"
@@ -323,6 +325,26 @@ export function Footer({ home, account, saved, orders }: Links) {
             </p>
           </form>
         </div>
+        {preview && (
+          <Modal title="The weekly edit" close={() => set(false)}>
+            <div className="newsletter-demo">
+              <p>Newsletter preview · No subscription created</p>
+              <h3>Small upgrades for your day</h3>
+              <p>
+                Explore portable speakers for your morning playlist, desk
+                accessories for work and outdoor gear for the weekend.
+              </p>
+              <Button
+                onClick={() => {
+                  set(false);
+                  all();
+                }}
+              >
+                Browse the collection <ArrowRight size={16} />
+              </Button>
+            </div>
+          </Modal>
+        )}
         <div className="foot-base">
           <span>
             © {new Date().getFullYear()} Sumeet Kumar Monti. All rights

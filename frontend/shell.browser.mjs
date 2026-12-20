@@ -25,11 +25,27 @@ try {
       slug: "pebble-pocket-speaker",
       category: { name: "Audio" },
     };
+    const categories = [
+      "Audio",
+      "Office",
+      "Fitness",
+      "Kitchen",
+      "Outdoors",
+    ].map((name) => ({ name, slug: name.toLowerCase() }));
+    const items = [
+      product,
+      ...Array.from({ length: 11 }, (_, i) => ({
+        ...product,
+        id: i + 2,
+        slug: "item-" + i,
+        name: "Test product " + i,
+      })),
+    ];
     await page.route("**/api/v1/**", (route) =>
       route.fulfill({
         json: route.request().url().includes("products?")
-          ? { items: [product], total: 1 }
-          : [],
+          ? { items, total: items.length }
+          : categories,
       }),
     );
     await page.goto("http://127.0.0.1:4183/");
@@ -49,6 +65,20 @@ try {
         path: process.env.PREVIEW_DIR + "/" + width + ".png",
         fullPage: true,
       });
+    await btn("Next collection").click();
+    await btn("Shop office").waitFor();
+    await btn("Previous collection").click();
+    await btn("Shop audio").waitFor();
+    await page.getByRole("timer").waitFor();
+    await page.getByRole("heading", { name: "New arrivals" }).waitFor();
+    await page.getByPlaceholder("you@example.com").fill("test@example.com");
+    await btn("Preview newsletter signup").click();
+    await page.getByRole("dialog").waitFor();
+    await page.keyboard.press("Escape");
+    await btn("Kitchen").click();
+    await page.getByRole("heading", { name: "Kitchen" }).waitFor();
+    await btn("SUMEET KI DUKAAN").click();
+    await btn("Shop audio").waitFor();
     const search = page.getByRole("combobox", { name: "Search products" });
     await search.fill("Pebble");
     await page.getByRole("option", { name: /Pebble/ }).waitFor();

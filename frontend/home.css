@@ -1,0 +1,333 @@
+.landing {
+  display: grid;
+  gap: var(--s8);
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: var(--s4);
+}
+.landing .collection {
+  margin: 0;
+  height: clamp(270px, 35vw, 450px);
+  border-radius: var(--lg);
+}
+.collection.office {
+  background: #dae6e7;
+}
+.collection.outdoors {
+  background: #e1e9cc;
+}
+.feature-art {
+  position: absolute;
+  width: 50%;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  mix-blend-mode: multiply;
+  mask-image: radial-gradient(ellipse, black 50%, transparent 71%);
+  z-index: -1;
+}
+.collection .copy {
+  padding-bottom: var(--s6);
+}
+.collection .copy small {
+  text-transform: uppercase;
+}
+.collection .copy h1 {
+  font-size: clamp(32px, 7.6vw, 90px);
+}
+.collection .copy .primary {
+  background: var(--deep) !important;
+  color: white;
+}
+.collection .art {
+  left: 40%;
+}
+.slide-controls,
+.slide-controls button,
+.more,
+.departments button,
+.daily,
+.daily span,
+.assurances > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.slide-controls {
+  position: absolute;
+  bottom: var(--s3);
+  right: var(--s3);
+  border-radius: var(--pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--caption);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  gap: var(--s1);
+}
+.slide-controls button {
+  justify-content: center;
+  width: var(--target);
+  height: var(--target);
+  border-radius: 50%;
+}
+.slide-controls button:hover {
+  background: var(--tint);
+  color: var(--brand);
+}
+.slide-controls svg {
+  width: 18px;
+}
+.home-block h2 {
+  font-size: clamp(1.36rem, 2.3vw, 2.2rem);
+  letter-spacing: -0.04em;
+}
+.home-block > .row,
+.home-block > h2 {
+  margin-bottom: var(--s4);
+}
+.more {
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--brand);
+  white-space: nowrap;
+  min-height: var(--target);
+}
+.more:hover {
+  text-decoration: underline;
+}
+.departments,
+.assurances,
+.quotes {
+  display: grid;
+  gap: var(--s3);
+}
+.departments {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.departments button {
+  border-radius: var(--md);
+  background: var(--soft);
+  border: var(--rule);
+  padding: var(--s2);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+.departments button:hover {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+.departments button > span {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--sm);
+  width: 36%;
+  aspect-ratio: 1;
+}
+.departments button > svg {
+  display: none;
+}
+.departments button:hover .photo {
+  transform: scale(1.08);
+}
+.subline {
+  color: var(--muted);
+  margin-top: calc(-1 * var(--s3));
+  margin-bottom: var(--s5);
+  font-size: 0.94rem;
+}
+.daily {
+  background: var(--deep);
+  color: white;
+  padding: var(--s6);
+  border-radius: var(--lg);
+  flex-wrap: wrap;
+  gap: var(--s5);
+  justify-content: space-between;
+}
+.daily small {
+  color: var(--accent);
+  font-size: var(--caption);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.daily h2 {
+  font-size: clamp(1.45rem, 2.3vw, 2.1rem);
+  margin-block: var(--s2);
+}
+.daily strong {
+  font-size: var(--title);
+}
+.daily p {
+  font-size: var(--caption);
+}
+.daily span {
+  font-size: 1.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.daily .ui-btn.secondary {
+  background: var(--accent);
+  color: var(--deep);
+  border: none;
+  border-radius: var(--pill);
+}
+.assurances {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--tint);
+  border-radius: var(--md);
+  padding: var(--s4);
+  gap: var(--s5) var(--s2);
+}
+.assurances svg {
+  color: var(--brand);
+  flex: none;
+  width: 20px;
+}
+.assurances strong,
+.assurances span {
+  font-size: var(--caption);
+}
+.assurances span {
+  color: var(--muted);
+}
+.quotes .ui-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--s4);
+  background: var(--soft);
+}
+.quotes blockquote {
+  line-height: 1.65;
+}
+.quotes strong {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.landing .welcome {
+  margin: var(--s2) auto;
+}
+@media (min-width: 600px) {
+  .departments {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .departments button {
+    flex-direction: column;
+    gap: var(--s3);
+    padding: var(--s3);
+  }
+  .departments button > span {
+    width: 100%;
+  }
+  .collection .art {
+    left: 33%;
+  }
+  .feature-art {
+    right: 6%;
+    width: 42%;
+  }
+  .landing {
+    gap: var(--s12);
+    padding-top: var(--s6);
+  }
+  .collection.outdoors h1 {
+    font-size: clamp(40px, 6vw, 78px);
+  }
+  .slide-controls {
+    right: var(--s6);
+    bottom: var(--s6);
+  }
+}
+@media (min-width: 760px) {
+  .quotes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .assurances {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: var(--s6);
+  }
+  .assurances > div {
+    justify-content: center;
+  }
+  .assurances strong {
+    font-size: var(--body);
+  }
+  .daily {
+    padding: var(--s8);
+  }
+}
+@media (min-width: 1000px) {
+  .departments,
+  .quotes {
+    gap: var(--s5);
+  }
+  .departments button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    text-align: left;
+    padding: var(--s4);
+    font-size: 1.05rem;
+  }
+  .departments button > span {
+    grid-column: 1/-1;
+    aspect-ratio: 1.35;
+  }
+  .departments button > svg {
+    display: block;
+    color: var(--brand);
+  }
+  .assurances svg {
+    width: 28px;
+    height: 28px;
+  }
+  .assurances > div {
+    gap: var(--s4);
+  }
+  .daily {
+    padding: var(--s8) var(--s12);
+  }
+}
+.newsletter-demo {
+  display: grid;
+  gap: var(--s4);
+  margin-top: var(--s5);
+}
+.newsletter-demo h3 {
+  font-weight: 700;
+  font-size: var(--title);
+}
+.newsletter-demo p:first-child {
+  color: var(--muted);
+  font-size: var(--caption);
+}
+.departments .browse-tile {
+  background: var(--tint);
+  color: var(--brand);
+}
+@media (min-width: 600px) {
+  .departments .browse-tile {
+    display: none;
+  }
+}
+@media (min-width: 721px) and (max-width: 950px) {
+  .landing .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s3);
+  }
+  .landing article strong {
+    font-size: var(--body);
+  }
+  .landing .cards .row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .landing .cards article {
+    display: flex;
+    flex-direction: column;
+  }
+  .landing .cards .row {
+    flex: 1;
+  }
+}
