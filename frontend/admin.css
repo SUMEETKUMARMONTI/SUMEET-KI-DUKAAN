@@ -183,3 +183,135 @@
 .manage-row p {
   margin: 4px 0;
 }
+.admin {
+  max-width: 1280px;
+}
+.admin > .row {
+  padding-block: var(--s4);
+  border-bottom: var(--rule);
+  margin-bottom: var(--s4);
+}
+.admin > .row h2 {
+  font-size: 1.65rem;
+  flex: 1;
+}
+.admin .tabs {
+  background: var(--deep);
+  border-radius: var(--md);
+  padding: var(--s2);
+  margin: 0 0 var(--s5);
+}
+.admin .tabs button {
+  font-size: 0.9rem;
+  color: white;
+  gap: var(--s2);
+  display: flex;
+  align-items: center;
+  border: none;
+  border-radius: var(--sm);
+}
+.admin .tabs button.selected,
+.admin .tabs button:hover {
+  background: var(--accent) !important;
+  color: var(--deep);
+}
+.admin .trend,
+.mini-bar,
+.asset-editor > div {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.admin .trend svg {
+  margin: 0;
+  flex: none;
+}
+.mini-bar {
+  margin-top: var(--s4);
+}
+.mini-bar span {
+  width: 40%;
+  text-transform: capitalize;
+}
+.mini-bar meter {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--brand);
+}
+.admin .panel,
+.admin-content,
+.admin .metrics > * {
+  min-width: 0;
+}
+.admin .line:hover,
+.manage-row:hover {
+  background: var(--soft);
+}
+.admin input[type="search"] {
+  border: var(--rule);
+  border-radius: var(--sm);
+  padding: var(--s3);
+  max-width: 100%;
+}
+.asset-editor > label:first-child {
+  border: 2px dashed var(--line);
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  padding: var(--s4);
+  border-radius: var(--md);
+}
+.asset-editor > div {
+  flex-wrap: wrap;
+}
+.asset-editor img {
+  width: 80px;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.admin .fold {
+  display: none;
+}
+@media (min-width: 1050px) {
+  .admin {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    column-gap: var(--s5);
+    align-items: start;
+  }
+  .admin > .row {
+    grid-column: 1/-1;
+  }
+  .admin .tabs {
+    display: grid;
+    position: sticky;
+    top: 7rem;
+  }
+  .admin .fold {
+    display: block;
+  }
+  .admin.folded {
+    grid-template-columns: 62px minmax(0, 1fr);
+  }
+  .admin.folded .tabs span {
+    display: none;
+  }
+  .admin.folded .tabs button {
+    padding: var(--s3);
+  }
+}
+@media (max-width: 600px) {
+  .admin .line {
+    flex-wrap: wrap;
+  }
+  .admin .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .admin .tabs button {
+    justify-content: start;
+  }
+  .admin .fields {
+    min-width: 0;
+  }
+}

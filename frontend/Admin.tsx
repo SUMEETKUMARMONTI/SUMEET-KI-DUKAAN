@@ -1,3 +1,11 @@
+import { ImageEditor, Insights, Trend } from "./Insights";
+import {
+  PanelLeft,
+  LayoutDashboard,
+  Boxes,
+  Tags,
+  MessageSquare,
+} from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, money, type Order, type Product } from "./api";
 import {
@@ -194,10 +202,7 @@ function Editor({
           defaultValue={item?.description}
         />
       </label>
-      <label>
-        Image URLs · one per line, up to 12
-        <textarea name="images" defaultValue={item?.images.join("\n")} />
-      </label>
+      <ImageEditor initial={item?.images ?? []} />
       {error && <p role="alert">{error}</p>}
       <div className="row">
         <button type="button" disabled={busy} onClick={close}>
@@ -216,6 +221,17 @@ const next: Record<string, string> = {
   shipped: "delivered",
 };
 export default function Admin() {
+  const [folded, fold] = useState(false),
+    [sort, sortBy] = useState("default"),
+    [lookup, find] = useState("");
+  const icons = {
+    Overview: LayoutDashboard,
+    Inventory: Boxes,
+    Orders: ShoppingBag,
+    Categories: Tags,
+    Customers: Users,
+    Reviews: MessageSquare,
+  };
   const [section, change] = useState<Section>("Overview"),
     [range, setRange] = useState(7),
     [metrics, setMetrics] = useState<Metrics>();
@@ -237,6 +253,8 @@ export default function Admin() {
   }
   function tab(s: Section, alerts = false, status = "") {
     filterOrders(status);
+    sortBy("default");
+    find("");
     change(s);
     show(undefined);
     edit(undefined);
@@ -326,8 +344,16 @@ export default function Admin() {
     </div>
   );
   return (
-    <section className="admin">
+    <section className={"admin" + (folded ? " folded" : "")}>
       <div className="row">
+        <button
+          className="fold"
+          aria-label="Toggle sidebar"
+          aria-expanded={!folded}
+          onClick={() => fold(!folded)}
+        >
+          <PanelLeft size={20} />
+        </button>
         <h2>Store dashboard</h2>
         {editing === undefined && !detail && (
           <button aria-label="Refresh dashboard" onClick={refresh}>
@@ -335,7 +361,7 @@ export default function Admin() {
           </button>
         )}
       </div>
-      <div className="tabs">
+      <nav aria-label="Administration" className="tabs">
         {(
           [
             "Overview",
@@ -348,266 +374,322 @@ export default function Admin() {
         ).map((s) => (
           <button
             key={s}
+            aria-label={s}
+            title={s}
+            aria-current={s === section ? "page" : undefined}
             disabled={busy}
             className={"pill " + (s === section ? "selected" : "")}
             onClick={() => tab(s)}
           >
-            {s}
+            {(() => {
+              const Icon = icons[s];
+              return <Icon size={17} />;
+            })()}
+            <span>{s}</span>
           </button>
         ))}
-      </div>
-      {notice && <p role="status">{notice}</p>}
-      {busy ? (
-        <p>Loading…</p>
-      ) : error ? (
-        <p role="alert">
-          {error}{" "}
-          <button className="underline" onClick={refresh}>
-            Reload
-          </button>
-        </p>
-      ) : (
-        <>
-          {(section === "Categories" ||
-            section === "Customers" ||
-            section === "Reviews") && (
-            <Management key={section} section={section} />
-          )}
-          {section === "Overview" && metrics && (
-            <>
-              <div className="row">
-                <h3>Performance</h3>
-                <select
-                  aria-label="Sales period"
-                  value={range}
-                  onChange={(e) => setRange(Number(e.target.value))}
-                >
-                  {[7, 30, 90].map((n) => (
-                    <option value={n} key={n}>
-                      Last {n} days
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="metrics">
-                <div>
-                  <Wallet />
-                  Sales · {range} days<b>{money(metrics.sales_cents)}</b>
-                </div>
-                <div>
-                  <ShoppingBag />
-                  All orders<b>{metrics.orders}</b>
-                </div>
-                <div>
-                  <Users />
-                  Customers<b>{metrics.customers}</b>
-                </div>
-                <button onClick={() => tab("Inventory", true)}>
-                  <Package />
-                  Low stock<b>{metrics.low_stock}</b>
-                </button>
-              </div>
-              <div className="dashgrid">
-                <Chart key={range} days={metrics.daily} />
-                <div className="panel">
-                  <h3>Needs attention</h3>
-                  <button
-                    className="line"
-                    onClick={() => tab("Inventory", true)}
-                  >
-                    <TriangleAlert size={18} />
-                    {metrics.low_stock} at 5 units or fewer
-                    <ArrowRight size={16} />
-                  </button>
-                  <button
-                    className="line"
-                    onClick={() => tab("Orders", false, "paid")}
-                  >
-                    {metrics.awaiting_shipment} ready to ship
-                    <ArrowRight size={16} />
-                  </button>
-                  <button
-                    className="line"
-                    onClick={() => tab("Orders", false, "pending")}
-                  >
-                    {metrics.pending} awaiting payment
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-          {section === "Inventory" &&
-            inventory &&
-            (editing !== undefined ? (
-              <Editor
-                item={editing}
-                categories={categories}
-                close={() => tab("Inventory", low)}
-                saved={() => {
-                  edit(undefined);
-                  notify("Product saved");
-                  refresh();
-                }}
-              />
-            ) : (
+      </nav>
+      <div className="admin-content">
+        {notice && <p role="status">{notice}</p>}
+        {busy ? (
+          <p>Loading…</p>
+        ) : error ? (
+          <p role="alert">
+            {error}{" "}
+            <button className="underline" onClick={refresh}>
+              Reload
+            </button>
+          </p>
+        ) : (
+          <>
+            {(section === "Categories" ||
+              section === "Customers" ||
+              section === "Reviews") && (
+              <Management key={section} section={section} />
+            )}
+            {section === "Overview" && metrics && (
               <>
-                <div className="row flex-wrap">
-                  <form
-                    key={q}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      search(String(new FormData(e.currentTarget).get("q")));
+                <div className="row">
+                  <h3>Performance</h3>
+                  <select
+                    aria-label="Sales period"
+                    value={range}
+                    onChange={(e) => setRange(Number(e.target.value))}
+                  >
+                    {[7, 30, 90].map((n) => (
+                      <option value={n} key={n}>
+                        Last {n} days
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="metrics">
+                  <div>
+                    <Wallet />
+                    Sales · {range} days<b>{money(metrics.sales_cents)}</b>
+                    <Trend daily={metrics.daily.map((d) => d.sales_cents)} />
+                  </div>
+                  <div>
+                    <ShoppingBag />
+                    All orders<b>{metrics.orders}</b>
+                    <small>Paid orders</small>
+                    <Trend daily={metrics.daily.map((d) => d.purchases)} />
+                  </div>
+                  <div>
+                    <Users />
+                    Customers<b>{metrics.customers}</b>
+                  </div>
+                  <button onClick={() => tab("Inventory", true)}>
+                    <Package />
+                    Low stock<b>{metrics.low_stock}</b>
+                  </button>
+                </div>
+                <div className="dashgrid">
+                  <Chart key={range} days={metrics.daily} />
+                  <div className="panel">
+                    <h3>Needs attention</h3>
+                    <button
+                      className="line"
+                      onClick={() => tab("Inventory", true)}
+                    >
+                      <TriangleAlert size={18} />
+                      {metrics.low_stock} at 5 units or fewer
+                      <ArrowRight size={16} />
+                    </button>
+                    <button
+                      className="line"
+                      onClick={() => tab("Orders", false, "paid")}
+                    >
+                      {metrics.awaiting_shipment} ready to ship
+                      <ArrowRight size={16} />
+                    </button>
+                    <button
+                      className="line"
+                      onClick={() => tab("Orders", false, "pending")}
+                    >
+                      {metrics.pending} awaiting payment
+                      <ArrowRight size={16} />
+                    </button>
+                  </div>
+                </div>
+                <Insights />
+              </>
+            )}
+            {section === "Inventory" &&
+              inventory &&
+              (editing !== undefined ? (
+                <Editor
+                  item={editing}
+                  categories={categories}
+                  close={() => tab("Inventory", low)}
+                  saved={() => {
+                    edit(undefined);
+                    notify("Product saved");
+                    refresh();
+                  }}
+                />
+              ) : (
+                <>
+                  <div className="row flex-wrap">
+                    <form
+                      key={q}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        search(String(new FormData(e.currentTarget).get("q")));
+                        setPage(1);
+                      }}
+                    >
+                      <input
+                        name="q"
+                        aria-label="Search inventory"
+                        placeholder="Product name"
+                        defaultValue={q}
+                        maxLength={100}
+                      />{" "}
+                      <button>Search</button>
+                    </form>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={low}
+                        onChange={(e) => {
+                          setLow(e.target.checked);
+                          setPage(1);
+                        }}
+                      />{" "}
+                      Low stock only
+                    </label>
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        edit(null);
+                        notify("");
+                      }}
+                    >
+                      New product
+                    </button>
+                  </div>
+                  {!inventory.items.length && <p>No matching products.</p>}
+                  <select
+                    aria-label="Sort inventory on this page"
+                    value={sort}
+                    onChange={(e) => sortBy(e.target.value)}
+                  >
+                    <option value="default">Page order</option>
+                    <option value="name">Name A–Z</option>
+                    <option value="stock">Stock low first</option>
+                    <option value="price">Price low first</option>
+                  </select>
+                  {[...inventory.items]
+                    .sort((a, b) =>
+                      sort === "name"
+                        ? a.name.localeCompare(b.name)
+                        : sort === "stock"
+                          ? a.stock - b.stock
+                          : sort === "price"
+                            ? a.price_cents - b.price_cents
+                            : 0,
+                    )
+                    .map((p) => (
+                      <div className="line" key={p.id}>
+                        <div className="grow">
+                          <strong>{p.name}</strong>
+                          <small>
+                            {p.category.name} · {money(p.price_cents)}
+                          </small>
+                        </div>
+                        <span className={p.stock <= 5 ? "risk" : ""}>
+                          {p.active ? p.stock + " left" : "Archived"}
+                        </span>
+                        <button
+                          className="pill"
+                          onClick={() => {
+                            edit(p);
+                            notify("");
+                            window.scrollTo(0, 0);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      </div>
+                    ))}
+                  {pages(page * 12 < inventory.total)}
+                </>
+              ))}
+            {section === "Orders" &&
+              (detail ? (
+                <div className="panel stack">
+                  <button
+                    className="text-left"
+                    onClick={() => {
+                      show(undefined);
+                      refresh();
+                    }}
+                  >
+                    ← All orders
+                  </button>
+                  <h3>
+                    Order #{detail.id} · {detail.status}
+                  </h3>
+                  <p>{detail.shipping_address}</p>
+                  {detail.items.map((i) => (
+                    <div key={i.product_id} className="row">
+                      {i.quantity} × {i.product_name}
+                      <b>
+                        {money(
+                          i.quantity * i.unit_price_cents,
+                          detail.currency,
+                        )}
+                      </b>
+                    </div>
+                  ))}
+                  <strong>
+                    Total {money(detail.total_cents, detail.currency)}
+                  </strong>
+                  {next[detail.status] && (
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Change order #" +
+                              detail.id +
+                              " to " +
+                              next[detail.status] +
+                              "?",
+                          )
+                        )
+                          void orderAction(detail.id, next[detail.status]);
+                      }}
+                    >
+                      {detail.status === "pending"
+                        ? "Cancel order and return stock"
+                        : "Mark " + next[detail.status]}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <select
+                    aria-label="Order status"
+                    value={statusFilter}
+                    onChange={(e) => {
+                      filterOrders(e.target.value);
                       setPage(1);
                     }}
                   >
-                    <input
-                      name="q"
-                      aria-label="Search inventory"
-                      placeholder="Product name"
-                      defaultValue={q}
-                      maxLength={100}
-                    />{" "}
-                    <button>Search</button>
-                  </form>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={low}
-                      onChange={(e) => {
-                        setLow(e.target.checked);
-                        setPage(1);
-                      }}
-                    />{" "}
-                    Low stock only
-                  </label>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      edit(null);
-                      notify("");
-                    }}
+                    <option value="">All statuses</option>
+                    {[
+                      "pending",
+                      "confirmed",
+                      "paid",
+                      "shipped",
+                      "delivered",
+                      "cancelled",
+                      "refunded",
+                    ].map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                  {!orders.length && <p>No orders here yet.</p>}
+                  <input
+                    type="search"
+                    aria-label="Find order on this page"
+                    placeholder="Order ID on this page"
+                    value={lookup}
+                    onChange={(e) => find(e.target.value)}
+                  />
+                  <select
+                    aria-label="Sort orders on this page"
+                    value={sort}
+                    onChange={(e) => sortBy(e.target.value)}
                   >
-                    New product
-                  </button>
-                </div>
-                {!inventory.items.length && <p>No matching products.</p>}
-                {inventory.items.map((p) => (
-                  <div className="line" key={p.id}>
-                    <div className="grow">
-                      <strong>{p.name}</strong>
-                      <small>
-                        {p.category.name} · {money(p.price_cents)}
-                      </small>
-                    </div>
-                    <span className={p.stock <= 5 ? "risk" : ""}>
-                      {p.active ? p.stock + " left" : "Archived"}
-                    </span>
-                    <button
-                      className="pill"
-                      onClick={() => {
-                        edit(p);
-                        notify("");
-                        window.scrollTo(0, 0);
-                      }}
-                    >
-                      Edit
-                    </button>
-                  </div>
-                ))}
-                {pages(page * 12 < inventory.total)}
-              </>
-            ))}
-          {section === "Orders" &&
-            (detail ? (
-              <div className="panel stack">
-                <button
-                  className="text-left"
-                  onClick={() => {
-                    show(undefined);
-                    refresh();
-                  }}
-                >
-                  ← All orders
-                </button>
-                <h3>
-                  Order #{detail.id} · {detail.status}
-                </h3>
-                <p>{detail.shipping_address}</p>
-                {detail.items.map((i) => (
-                  <div key={i.product_id} className="row">
-                    {i.quantity} × {i.product_name}
-                    <b>
-                      {money(i.quantity * i.unit_price_cents, detail.currency)}
-                    </b>
-                  </div>
-                ))}
-                <strong>
-                  Total {money(detail.total_cents, detail.currency)}
-                </strong>
-                {next[detail.status] && (
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "Change order #" +
-                            detail.id +
-                            " to " +
-                            next[detail.status] +
-                            "?",
-                        )
-                      )
-                        void orderAction(detail.id, next[detail.status]);
-                    }}
-                  >
-                    {detail.status === "pending"
-                      ? "Cancel order and return stock"
-                      : "Mark " + next[detail.status]}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <>
-                <select
-                  aria-label="Order status"
-                  value={statusFilter}
-                  onChange={(e) => {
-                    filterOrders(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All statuses</option>
-                  {[
-                    "pending",
-                    "confirmed",
-                    "paid",
-                    "shipped",
-                    "delivered",
-                    "cancelled",
-                    "refunded",
-                  ].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-                {!orders.length && <p>No orders here yet.</p>}
-                {orders.map((o) => (
-                  <button
-                    className="line"
-                    key={o.id}
-                    onClick={() => orderAction(o.id)}
-                  >
-                    #{o.id} · {new Date(o.created_at).toLocaleDateString()}
-                    <span>{o.status}</span>
-                    <strong>{money(o.total_cents, o.currency)}</strong>
-                    <ArrowRight size={17} />
-                  </button>
-                ))}
-                {pages(orders.length === 20)}
-              </>
-            ))}
-        </>
-      )}
+                    <option value="default">Newest first</option>
+                    <option value="total">Total high first</option>
+                  </select>
+                  {orders
+                    .filter((o) => String(o.id).includes(lookup))
+                    .sort((a, b) =>
+                      sort === "total" ? b.total_cents - a.total_cents : 0,
+                    )
+                    .map((o) => (
+                      <button
+                        className="line"
+                        key={o.id}
+                        onClick={() => orderAction(o.id)}
+                      >
+                        #{o.id} · {new Date(o.created_at).toLocaleDateString()}
+                        <span className="ui-badge">{o.status}</span>
+                        <strong>{money(o.total_cents, o.currency)}</strong>
+                        <ArrowRight size={17} />
+                      </button>
+                    ))}
+                  {pages(orders.length === 20)}
+                </>
+              ))}
+          </>
+        )}
+      </div>
     </section>
   );
 }

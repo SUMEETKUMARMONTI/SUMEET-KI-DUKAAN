@@ -42,6 +42,7 @@ try {
         name: "Test product " + i,
       })),
     ];
+    let staff = false;
     await page.route("**/api/v1/**", (route) => {
       const path = new URL(route.request().url()).pathname;
       const cart = {
@@ -82,6 +83,33 @@ try {
           shipping_address: "10 Test Road, Pune",
         },
       };
+      if (path.endsWith("/admin/login")) {
+        staff = true;
+        return route.fulfill({
+          json: { access_token: "staff", refresh_token: "fixture" },
+        });
+      }
+      if (staff && path.endsWith("/auth/me"))
+        return route.fulfill({
+          json: { role: "admin", email: "admin@example.com" },
+        });
+      if (path.endsWith("/admin/dashboard"))
+        return route.fulfill({
+          json: {
+            orders: 1,
+            low_stock: 1,
+            customers: 1,
+            awaiting_shipment: 0,
+            pending: 0,
+            sales_cents: 0,
+            daily: Array.from({ length: 7 }, (_, i) => ({
+              day: "2026-01-0" + (i + 1),
+              sales_cents: 0,
+              purchases: 0,
+            })),
+          },
+        });
+      if (path.endsWith("/admin/orders")) return route.fulfill({ json: [] });
       const response = responses[path.replace("/api/v1", "")];
       if (response) return route.fulfill({ json: response });
       const rating = path.includes("/1/") ? 5 : 2;
@@ -214,6 +242,21 @@ try {
     await fits();
     await btn("Refresh status").click();
     await page.getByRole("heading", { name: "Demo order confirmed" }).waitFor();
+    await fits();
+    await page.goto("http://127.0.0.1:4183/admin/login");
+    await page.locator('input[name="email"]').fill("admin@example.com");
+    await page.locator('input[name="password"]').fill("staff-input-only");
+    await btn("Sign in").click();
+    await page.getByText("Recent activity", { exact: true }).waitFor();
+    if (width >= 1050) {
+      await btn("Toggle sidebar").click();
+      await fits();
+      await btn("Toggle sidebar").click();
+    }
+    await fits();
+    await btn("Inventory").click();
+    await btn("New product").click();
+    await page.locator("textarea[name=images]").waitFor();
     await fits();
     assert.deepEqual(errors, []);
     console.log(width, "passed");
