@@ -288,9 +288,9 @@ export function Breadcrumb({
     </nav>
   );
 }
-export function Skeleton() {
+export function Skeleton({ label = "Loading" }: { label?: string } = {}) {
   return (
-    <div role="status" aria-label="Loading products" className="cards">
+    <div role="status" aria-label={label} className="cards">
       {Array.from({ length: 4 }, (_, i) => (
         <div key={i} className="skeleton" />
       ))}

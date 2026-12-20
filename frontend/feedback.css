@@ -1,0 +1,68 @@
+.skip {
+  position: fixed;
+  top: 0;
+  left: var(--s4);
+  z-index: 15;
+  padding: var(--s3);
+  background: var(--surface);
+  transform: translateY(-150%);
+}
+.skip:focus {
+  transform: none;
+}
+main#main {
+  outline: none;
+  animation: enter-view 180ms ease-out;
+}
+@keyframes enter-view {
+  from {
+    opacity: 0.75;
+    translate: 0 4px;
+  }
+}
+.toast {
+  box-shadow: var(--shadow);
+  animation: enter-view var(--fast);
+}
+.ui-empty {
+  padding: var(--s8);
+  border: var(--rule);
+  border-radius: var(--lg);
+  background: var(--soft);
+  text-align: center;
+}
+.ui-empty > svg {
+  padding: var(--s5);
+  width: 86px;
+  height: 86px;
+  color: var(--brand);
+  background: var(--tint);
+  border-radius: 50%;
+}
+.ui-empty strong {
+  color: var(--ink);
+}
+.ui-empty button:not(.primary) {
+  color: var(--brand);
+  font-weight: 600;
+}
+.admin .skeleton {
+  aspect-ratio: 1.4;
+}
+.admin [role="alert"],
+.reviews [role="alert"] {
+  color: var(--danger);
+}
+input:user-invalid,
+textarea:user-invalid {
+  border-color: var(--danger);
+}
+button[aria-pressed="true"] svg {
+  transition: fill var(--fast);
+}
+@media (prefers-reduced-motion: reduce) {
+  main#main,
+  .toast {
+    animation: none;
+  }
+}

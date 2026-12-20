@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 type Category = { id: number; name: string; slug: string };
@@ -167,7 +168,7 @@ export default function Management({ section }: { section: ManagementTab }) {
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {busy ? (
-        <p>Loading…</p>
+        <Skeleton />
       ) : !rows.length && !error ? (
         <p>No matching {section.toLowerCase()}.</p>
       ) : null}

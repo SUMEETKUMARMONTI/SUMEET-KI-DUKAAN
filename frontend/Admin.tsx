@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui";
 import { ImageEditor, Insights, Trend } from "./Insights";
 import {
   PanelLeft,
@@ -392,7 +393,7 @@ export default function Admin() {
       <div className="admin-content">
         {notice && <p role="status">{notice}</p>}
         {busy ? (
-          <p>Loading…</p>
+          <Skeleton />
         ) : error ? (
           <p role="alert">
             {error}{" "}

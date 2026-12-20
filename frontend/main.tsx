@@ -36,6 +36,7 @@ import "./system.css";
 import "./home.css";
 import "./products.css";
 import "./auth.css";
+import "./feedback.css";
 import { AuthPanel, PasswordField } from "./AuthPanel";
 import { Navbar, Footer } from "./StoreShell";
 import { Toast, Skeleton, EmptyState, Pagination } from "./ui";
@@ -137,7 +138,11 @@ function App() {
     try {
       await fn();
     } catch (e) {
-      setError((e as Error).message);
+      setError(
+        e instanceof TypeError
+          ? "Could not reach the store. Check your connection and try again."
+          : (e as Error).message,
+      );
     } finally {
       setBusy(false);
     }
@@ -341,8 +346,16 @@ function App() {
     if (email && !admin) {
       return run(async () => {
         const exists = saved.some((s) => s.id === item.id);
-        await api("customer/wishlist/" + item.id, exists ? "DELETE" : "PUT");
-        setSaved(await api<Product[]>("customer/wishlist"));
+        const account = current();
+        setSaved(
+          exists ? saved.filter((s) => s.id !== item.id) : [...saved, item],
+        );
+        try {
+          await api("customer/wishlist/" + item.id, exists ? "DELETE" : "PUT");
+        } catch (e) {
+          if (current() === account) setSaved(saved);
+          throw e;
+        }
         setToast(exists ? "Removed from wishlist" : "Saved to wishlist");
       });
     }
@@ -350,7 +363,16 @@ function App() {
       ? saved.filter((s) => s.id !== item.id)
       : [...saved, item];
     setSaved(next);
-    localStorage.setItem("favorites-inr", JSON.stringify(next));
+    setToast(
+      next.length > saved.length
+        ? "Saved on this device"
+        : "Removed from wishlist",
+    );
+    try {
+      localStorage.setItem("favorites-inr", JSON.stringify(next));
+    } catch {
+      setToast("Saved for this visit only");
+    }
   };
   const actions = (p: Product) => ({
     p,
@@ -405,6 +427,9 @@ function App() {
   };
   return (
     <>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
       <Navbar
         {...links}
         signedIn={!!email}
@@ -417,7 +442,7 @@ function App() {
       />
       {toast && <Toast>{toast}</Toast>}
       {error && <Toast dismiss={() => setError("")}>{error}</Toast>}
-      <main className="wrap">
+      <main className="wrap" id="main" key={view} tabIndex={-1}>
         {view === "shop" ? (
           <>
             {landing ? (
@@ -513,7 +538,10 @@ function App() {
                 {saved.length ? (
                   cards(saved)
                 ) : (
-                  <p>Tap a heart to save products.</p>
+                  <EmptyState title="Your wishlist is empty.">
+                    <p>Tap a heart to save products.</p>
+                    <button onClick={home}>Explore the store</button>
+                  </EmptyState>
                 )}
               </>
             )}
@@ -798,13 +826,32 @@ function App() {
                   next={() => go("checkout")}
                   change={(line, n, done) =>
                     run(async () => {
-                      setCart(
-                        await api<Cart>(
-                          "cart/items/" + line.product_id,
-                          n ? "PUT" : "DELETE",
-                          n ? { quantity: n } : undefined,
-                        ),
-                      );
+                      const account = current();
+                      if (n > 0)
+                        setCart({
+                          ...cart,
+                          total_cents:
+                            cart.total_cents +
+                            (n - line.quantity) * line.unit_price_cents,
+                          items: cart.items.map((i) =>
+                            i.product_id === line.product_id
+                              ? { ...i, quantity: n }
+                              : i,
+                          ),
+                        });
+                      try {
+                        setCart(
+                          await api<Cart>(
+                            "cart/items/" + line.product_id,
+                            n ? "PUT" : "DELETE",
+                            n ? { quantity: n } : undefined,
+                          ),
+                        );
+                        if (n) setToast("Quantity updated");
+                      } catch (e) {
+                        if (current() === account) setCart(cart);
+                        throw e;
+                      }
                       done?.();
                     })
                   }
@@ -816,6 +863,7 @@ function App() {
                           quantity: line.quantity,
                         }),
                       );
+                      setToast("Item restored");
                       done();
                     })
                   }
@@ -843,7 +891,11 @@ function App() {
               {view === "orders" && (
                 <>
                   <h2>Order history</h2>
-                  {!orders.length && "No orders here."}
+                  {!orders.length && (
+                    <EmptyState title="No orders here.">
+                      <button onClick={home}>Browse products</button>
+                    </EmptyState>
+                  )}
                   {orders.map((o) => (
                     <button
                       key={o.id}

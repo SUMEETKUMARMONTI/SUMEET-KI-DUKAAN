@@ -258,7 +258,12 @@ export default function Home({
       {loading ? (
         <Skeleton />
       ) : failure || !products.length ? (
-        <EmptyState title={failure || "No products available."}>
+        <EmptyState
+          title={
+            failure ? "We couldn’t load the store" : "No products available."
+          }
+        >
+          {failure && <p>{failure}</p>}
           <Button onClick={retry}>Retry</Button>
         </EmptyState>
       ) : (
