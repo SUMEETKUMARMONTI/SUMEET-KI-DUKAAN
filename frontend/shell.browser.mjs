@@ -44,6 +44,46 @@ try {
     ];
     await page.route("**/api/v1/**", (route) => {
       const path = new URL(route.request().url()).pathname;
+      const cart = {
+        items: [
+          {
+            product_id: 1,
+            product_name: product.name,
+            unit_price_cents: 279920,
+            quantity: 1,
+            available: true,
+          },
+        ],
+        total_cents: 279920,
+      };
+      const responses = {
+        "/auth/login": { access_token: "fixture", refresh_token: "fixture" },
+        "/auth/me": { role: "customer", email: "buyer@example.com" },
+        "/customer": {
+          addresses: [{ id: 1, shipping_address: "10 Test Road, Pune" }],
+          reviews: [],
+          wishlist: [],
+        },
+        "/customer/wishlist": [],
+        "/cart": cart,
+        "/checkout": {
+          ...cart,
+          id: 42,
+          status: "pending",
+          currency: "INR",
+          shipping_address: "10 Test Road, Pune",
+        },
+        "/payments/orders/42/demo": { proof: "0".repeat(64) },
+        "/orders/42": {
+          ...cart,
+          id: 42,
+          status: "confirmed",
+          currency: "INR",
+          shipping_address: "10 Test Road, Pune",
+        },
+      };
+      const response = responses[path.replace("/api/v1", "")];
+      if (response) return route.fulfill({ json: response });
       const rating = path.includes("/1/") ? 5 : 2;
       return route.fulfill({
         json: path.endsWith("/reviews")
@@ -154,6 +194,26 @@ try {
     }
     await btn("Account").click();
     await btn("Sign in").waitFor();
+    await fits();
+    await page.locator('input[name="email"]').fill("buyer@example.com");
+    await page.locator('input[name="password"]').fill("test-input-only");
+    await btn("Sign in").click();
+    await page.getByText("Signed in", { exact: true }).waitFor();
+    await btn("Shopping bag").click();
+    await btn("Checkout").waitFor();
+    await fits();
+    await btn("Checkout").click();
+    await btn("10 Test Road, Pune").click();
+    await fits();
+    await btn("Continue to payment").click();
+    await fits();
+    await btn("Review order").click();
+    await fits();
+    await btn("Reserve and continue").click();
+    await page.getByText("Open demo on this device").waitFor();
+    await fits();
+    await btn("Refresh status").click();
+    await page.getByRole("heading", { name: "Demo order confirmed" }).waitFor();
     await fits();
     assert.deepEqual(errors, []);
     console.log(width, "passed");

@@ -191,8 +191,15 @@ try {
       await page.locator('button[aria-label^="Add "]:enabled').first().click();
       await page.getByText("Added to your bag").waitFor();
       await btn("Shopping bag").click();
+      await btn("Increase").click();
+      await btn("Decrease").click();
+      await btn("Remove").click();
+      await btn("Undo").click();
+      await page.getByPlaceholder("Enter code").fill("DEMO");
+      await btn("Apply").click();
+      await page.getByText(/No coupons are active/).waitFor();
       await btn("Checkout").click();
-      await page.getByLabel("Saved addresses").selectOption({ index: 1 });
+      await btn("12 Market Street, Pune").click();
       assert.equal(
         await page.locator("textarea").inputValue(),
         "12 Market Street, Pune",
@@ -200,7 +207,9 @@ try {
       await btn("Back to shop").click();
       await page.locator(".product-tile .picture").first().click();
       await btn("Buy now").click();
-      await page.getByLabel("Saved addresses").selectOption({ index: 1 });
+      await btn("12 Market Street, Pune").click();
+      await btn("Continue to payment").click();
+      await btn("Review order").click();
       await btn("Reserve and continue").click();
       await page.locator(".demo-pay > svg").first().waitFor();
       const link = page.getByRole("link", { name: "Open demo on this device" });
@@ -237,6 +246,13 @@ try {
       await page
         .getByText("confirmed", { exact: true })
         .waitFor({ timeout: 15000 });
+      await page
+        .getByRole("heading", { name: "Demo order confirmed" })
+        .waitFor();
+      await page
+        .getByLabel("Order progress")
+        .getByText("Demo confirmed")
+        .waitFor();
       await btn("Order history").click();
       await page.getByText("confirmed", { exact: true }).waitFor();
       await btn("Account").click();

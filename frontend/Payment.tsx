@@ -11,6 +11,7 @@ import { api, money, type Order } from "./api";
 const key = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 const stripe = key?.startsWith("pk_test_") ? loadStripe(key) : null;
 
+export const stripeEnabled = !!stripe;
 function Card({ order, done }: { order: Order; done: () => void }) {
   const sdk = useStripe(),
     elements = useElements();

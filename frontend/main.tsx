@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { ArrowRight, ArrowLeft, Plus, Minus, Trash2 } from "lucide-react";
+import { ArrowRight, ArrowLeft } from "lucide-react";
 import {
   api,
   session,
@@ -23,6 +23,8 @@ import Customer, { type Panel } from "./Customer";
 import VerifyEmail from "./VerifyEmail";
 import { DemoScreen } from "./DemoPayment";
 import Payment from "./Payment";
+import { Bag, Checkout, Receipt, Timeline } from "./Checkout";
+import "./checkout.css";
 import Admin from "./Admin";
 import Home from "./Home";
 import { catalog, initial } from "./catalog";
@@ -231,16 +233,6 @@ function App() {
       else setToast("Added to your bag");
     });
   };
-  const update = (id: number, n: number) =>
-    run(async () =>
-      setCart(
-        await api<Cart>(
-          "cart/items/" + id,
-          n ? "PUT" : "DELETE",
-          n ? { quantity: n } : undefined,
-        ),
-      ),
-    );
   const history = (page = 1) =>
     run(async () => {
       setOrders(await api<Order[]>("orders?page=" + page));
@@ -376,50 +368,6 @@ function App() {
         />
       ))}
     </div>
-  );
-  const lines = (basket: Cart, edit = false) => (
-    <>
-      {basket.items.map((i) => (
-        <div className="line" key={i.product_id}>
-          <div>
-            <strong>{i.product_name}</strong>
-            {i.quantity} × {money(i.unit_price_cents, basket.currency)}
-            {i.available === false && <p>Unavailable</p>}
-          </div>
-          {edit && (
-            <div className="flex items-center gap-3">
-              <button
-                aria-label="Decrease"
-                disabled={busy || i.quantity === 1}
-                onClick={() => update(i.product_id, i.quantity - 1)}
-              >
-                <Minus size={16} />
-              </button>
-              {i.quantity}
-              <button
-                aria-label="Increase"
-                disabled={busy}
-                onClick={() => update(i.product_id, i.quantity + 1)}
-              >
-                <Plus size={16} />
-              </button>
-              <button
-                aria-label="Remove"
-                disabled={busy}
-                onClick={() => update(i.product_id, 0)}
-              >
-                <Trash2 size={18} />
-              </button>
-            </div>
-          )}
-          <b>{money(i.quantity * i.unit_price_cents, basket.currency)}</b>
-        </div>
-      ))}
-      <div className="row text-xl font-bold">
-        <span>Total</span>
-        {money(basket.total_cents, basket.currency)}
-      </div>
-    </>
   );
   const signingUp = view === "signup" || view === "admin-signup";
   const signingIn = view === "login" || view === "admin-login";
@@ -574,7 +522,13 @@ function App() {
               />
             )}
             {view === "admin" && admin && <Admin />}
-            <section className="stack narrow">
+            <section
+              className={
+                ["cart", "checkout", "receipt", "orders"].includes(view)
+                  ? "commerce"
+                  : "stack narrow"
+              }
+            >
               {view === "verify-email" && (
                 <VerifyEmail
                   initialEmail={verification.email}
@@ -847,85 +801,54 @@ function App() {
                 </>
               )}
               {view === "cart" && (
-                <>
-                  <h2>Shopping bag</h2>
-                  {cart.items.length ? (
-                    <>
-                      {lines(cart, true)}
-                      <button
-                        className="primary"
-                        disabled={busy || cart.items.some((i) => !i.available)}
-                        onClick={() => go("checkout")}
-                      >
-                        Checkout <ArrowRight />
-                      </button>
-                    </>
-                  ) : (
-                    <p>Your bag is empty.</p>
-                  )}
-                </>
+                <Bag
+                  cart={cart}
+                  busy={busy}
+                  shop={home}
+                  next={() => go("checkout")}
+                  change={(line, n, done) =>
+                    run(async () => {
+                      setCart(
+                        await api<Cart>(
+                          "cart/items/" + line.product_id,
+                          n ? "PUT" : "DELETE",
+                          n ? { quantity: n } : undefined,
+                        ),
+                      );
+                      done?.();
+                    })
+                  }
+                  restore={(line, done) =>
+                    run(async () => {
+                      setCart(
+                        await api<Cart>("cart/items", "POST", {
+                          product_id: line.product_id,
+                          quantity: line.quantity,
+                        }),
+                      );
+                      done();
+                    })
+                  }
+                />
               )}
               {view === "checkout" && (
-                <>
-                  <h2>Checkout</h2>
-                  {lines(cart)}
-                  <form
-                    className="stack"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const data = Object.fromEntries(
-                        new FormData(e.currentTarget),
+                <Checkout
+                  cart={cart}
+                  addresses={panel?.addresses ?? []}
+                  busy={busy}
+                  reserve={(shipping_address) =>
+                    run(async () => {
+                      setOrder(
+                        await api<Order>("checkout", "POST", {
+                          shipping_address,
+                        }),
                       );
-                      run(async () => {
-                        setOrder(await api<Order>("checkout", "POST", data));
-                        setCart(empty);
-                        setWaiting(false);
-                        go("receipt");
-                      });
-                    }}
-                  >
-                    {!!panel?.addresses.length && (
-                      <label>
-                        Saved addresses
-                        <select
-                          defaultValue=""
-                          onChange={(e) => {
-                            const field =
-                              e.currentTarget.form?.elements.namedItem(
-                                "shipping_address",
-                              );
-                            if (field instanceof HTMLTextAreaElement)
-                              field.value = e.currentTarget.value;
-                          }}
-                        >
-                          <option value="">Enter another address</option>
-                          {panel.addresses.map((a) => (
-                            <option key={a.id} value={a.shipping_address}>
-                              {a.shipping_address}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    <label>
-                      Shipping address · use fictional details only
-                      <textarea
-                        required
-                        minLength={5}
-                        maxLength={1000}
-                        name="shipping_address"
-                      />
-                    </label>
-                    <p>
-                      Prices are checked again when you reserve. Reservations
-                      expire in 30 minutes. The QR demo confirms your order
-                      without a charge or shipment.
-                    </p>
-                    <button disabled={busy} className="primary">
-                      Reserve and continue
-                    </button>
-                  </form>
-                </>
+                      setCart(empty);
+                      setWaiting(false);
+                      go("receipt");
+                    })
+                  }
+                />
               )}
               {view === "orders" && (
                 <>
@@ -934,12 +857,15 @@ function App() {
                   {orders.map((o) => (
                     <button
                       key={o.id}
-                      className="line"
+                      className="history-card"
                       onClick={() => receipt(o.id)}
                     >
-                      #{o.id} · {new Date(o.created_at).toLocaleDateString()}{" "}
-                      <b>{o.status}</b>
-                      {money(o.total_cents, o.currency)}
+                      <span className="row">
+                        #{o.id} · {new Date(o.created_at).toLocaleDateString()}{" "}
+                        <b>{o.status}</b>
+                        {money(o.total_cents, o.currency)}
+                      </span>
+                      <Timeline status={o.status} />
                     </button>
                   ))}
                   <div className="row">
@@ -959,14 +885,8 @@ function App() {
                 </>
               )}
               {view === "receipt" && order && (
-                <>
-                  <h2>Order #{order.id}</h2>
-                  <b className="capitalize">{order.status}</b>
-                  {order.shipping_address}
-                  {lines(order)}
-                  {order.status === "confirmed" && (
-                    <p>Demo order confirmed. No charge or shipment.</p>
-                  )}
+                <Receipt order={order}>
+                  {" "}
                   {order.status === "delivered" &&
                     order.items.map((i) => (
                       <button
@@ -1014,7 +934,7 @@ function App() {
                     Refresh status
                   </button>
                   <button onClick={() => history()}>Order history</button>
-                </>
+                </Receipt>
               )}
             </section>
           </>
