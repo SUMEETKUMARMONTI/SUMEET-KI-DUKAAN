@@ -1,23 +1,16 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ShoppingBag,
   ArrowRight,
   ArrowLeft,
-  ShoppingBag,
-  UserRound,
-  Search,
   Plus,
   Minus,
   Trash2,
   SlidersHorizontal,
-  Orbit,
-  ArrowUpRight,
-  Check,
-  X,
   ChevronDown,
   Heart,
   Package,
-  LoaderCircle,
 } from "lucide-react";
 import {
   api,
@@ -44,7 +37,11 @@ import Payment from "./Payment";
 import Admin from "./Admin";
 import Reviews from "./Reviews";
 import slugs from "./slugs.json";
+import "@fontsource-variable/inter/wght.css";
 import "./style.css";
+import "./system.css";
+import { Navbar, Footer } from "./StoreShell";
+import { Toast, Skeleton, EmptyState, Pagination } from "./ui";
 
 type View =
   | "shop"
@@ -504,78 +501,34 @@ function App() {
     "forgot-password": "Send reset code",
     "reset-password": "Reset password",
   };
+  const links = {
+    home,
+    saved: () => go("saved"),
+    orders: email && !admin ? () => history() : undefined,
+    account: () =>
+      email
+        ? admin
+          ? go("account")
+          : run(async () => {
+              setPanel(await api<Panel>("customer"));
+              go("account");
+            })
+        : login("shop"),
+  };
   return (
     <>
-      <header>
-        <div className="wrap bar">
-          <button className="brand" onClick={home}>
-            <Orbit />
-            SUMEET KI DUKAAN
-          </button>
-          <form
-            className="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              browse({ ...initial, q: search.trim() });
-            }}
-          >
-            <Search size={19} />
-            <input
-              placeholder="Search products"
-              aria-label="Search products"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              maxLength={100}
-            />
-            {search && (
-              <button type="button" aria-label="Clear" onClick={home}>
-                <X size={17} />
-              </button>
-            )}
-          </form>
-          <nav>
-            <button aria-label="Saved items" onClick={() => go("saved")}>
-              <Heart />
-            </button>
-            <button
-              aria-label="Account"
-              onClick={() =>
-                email
-                  ? admin
-                    ? go("account")
-                    : run(async () => {
-                        setPanel(await api<Panel>("customer"));
-                        go("account");
-                      })
-                  : login("shop")
-              }
-            >
-              <UserRound />
-              <span>{email ? "Account" : "Sign in"}</span>
-            </button>
-            {!admin && (
-              <button aria-label="Shopping bag" onClick={bag}>
-                <ShoppingBag />
-                <b>{cart.items.reduce((n, i) => n + i.quantity, 0)}</b>
-              </button>
-            )}
-          </nav>
-        </div>
-      </header>
-      {toast && (
-        <div role="status" className="toast">
-          <Check size={17} />
-          {toast}
-        </div>
-      )}
-      {error && (
-        <div className="toast warning" role="alert">
-          {error}
-          <button aria-label="Dismiss" onClick={() => setError("")}>
-            <X />
-          </button>
-        </div>
-      )}
+      <Navbar
+        {...links}
+        signedIn={!!email}
+        bag={admin ? undefined : bag}
+        count={cart.items.reduce((n, i) => n + i.quantity, 0)}
+        query={search}
+        change={setSearch}
+        submit={(q) => browse({ ...initial, q })}
+        show={show}
+      />
+      {toast && <Toast>{toast}</Toast>}
+      {error && <Toast dismiss={() => setError("")}>{error}</Toast>}
       <main className="wrap">
         {view === "shop" ? (
           <>
@@ -600,9 +553,9 @@ function App() {
                     </span>
                     <div>
                       <strong lang="hi-Latn">
-                        Hamari dukaan mein aapka swagat hai! 🙏
+                        Hamari dukaan mein aapka swagat hai!
                       </strong>
-                      <p>For us, every customer is like God. ❤️</p>
+                      <p>For us, every customer is like God.</p>
                     </div>
                   </aside>
                   <section className="hero">
@@ -724,9 +677,7 @@ function App() {
                 </form>
               )}
               {loading ? (
-                <div className="loading">
-                  <LoaderCircle className="animate-spin" /> Loading products
-                </div>
+                <Skeleton />
               ) : failure ? (
                 <div>
                   {failure}{" "}
@@ -737,29 +688,18 @@ function App() {
               ) : total ? (
                 cards(list)
               ) : (
-                <p>
-                  No matching products.{" "}
+                <EmptyState title="No matching products.">
                   <button className="underline" onClick={home}>
                     Clear filters
                   </button>
-                </p>
+                </EmptyState>
               )}
-              {!loading && total > 12 && (
-                <div className="pager">
-                  <button
-                    disabled={f.page === 1}
-                    onClick={() => browse({ page: f.page - 1 })}
-                  >
-                    <ArrowLeft />
-                  </button>
-                  {f.page} / {Math.ceil(total / 12)}
-                  <button
-                    disabled={f.page * 12 >= total}
-                    onClick={() => browse({ page: f.page + 1 })}
-                  >
-                    <ArrowRight />
-                  </button>
-                </div>
+              {!loading && !failure && total > 12 && (
+                <Pagination
+                  page={f.page}
+                  pages={Math.ceil(total / 12)}
+                  onPage={(page) => browse({ page })}
+                />
               )}
             </section>
           </>
@@ -1285,39 +1225,7 @@ function App() {
           </>
         )}
       </main>
-      <footer className="wrap creator">
-        <div className="creator-top">
-          <div>
-            <small>DESIGNED &amp; BUILT BY</small>
-            <h2>Sumeet Kumar Monti</h2>
-            <p>
-              Python &amp; FastAPI Developer · Data Science · Technical Trainer
-            </p>
-          </div>
-          <div className="profiles">
-            {[
-              ["Portfolio", "https://sumeet-kumar-monti.vercel.app/"],
-              [
-                "LinkedIn",
-                "https://www.linkedin.com/in/sumeetkumarmonti932003/",
-              ],
-              ["GitHub", "https://github.com/SUMEETKUMARMONTI"],
-            ].map(([label, url]) => (
-              <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                {label}
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
-            ))}
-          </div>
-        </div>
-        <div className="creator-base">
-          <span>
-            © {new Date().getFullYear()} Sumeet Kumar Monti. All rights
-            reserved.
-          </span>
-          <span>SUMEET KI DUKAAN · INR · Demo store</span>
-        </div>
-      </footer>
+      <Footer {...links} />
     </>
   );
 }
