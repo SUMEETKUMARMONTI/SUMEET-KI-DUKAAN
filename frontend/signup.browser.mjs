@@ -37,6 +37,11 @@ try {
       true,
     );
     await field("password").fill(password);
+    await btn("Show password").click();
+    assert.equal(await field("password").getAttribute("type"), "text");
+    await btn("Hide password").click();
+    assert.equal(await field("password").getAttribute("type"), "password");
+    await page.getByRole("meter").waitFor();
     await btn(admin ? "Customer signup" : "Admin signup").click();
     await page.goBack();
     await submit.waitFor();

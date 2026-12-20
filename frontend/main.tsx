@@ -35,6 +35,8 @@ import "./style.css";
 import "./system.css";
 import "./home.css";
 import "./products.css";
+import "./auth.css";
+import { AuthPanel, PasswordField } from "./AuthPanel";
 import { Navbar, Footer } from "./StoreShell";
 import { Toast, Skeleton, EmptyState, Pagination } from "./ui";
 
@@ -377,6 +379,12 @@ function App() {
     "forgot-password": "Send reset code",
     "reset-password": "Reset password",
   };
+  const portalPage = signingUp || view in authTitle || view === "verify-email";
+  const staff =
+    view.startsWith("admin-") ||
+    (view === "verify-email" && verification.portal === "admin-login") ||
+    ((view === "forgot-password" || view === "reset-password") &&
+      recoveryReturn.current === "admin-login");
   const links = {
     all: () => {
       setSearch("");
@@ -526,9 +534,14 @@ function App() {
               className={
                 ["cart", "checkout", "receipt", "orders"].includes(view)
                   ? "commerce"
-                  : "stack narrow"
+                  : portalPage
+                    ? "portal" + (staff ? " staff" : "")
+                    : "stack narrow"
               }
             >
+              {portalPage && (
+                <AuthPanel admin={staff} verify={view === "verify-email"} />
+              )}
               {view === "verify-email" && (
                 <VerifyEmail
                   initialEmail={verification.email}
@@ -573,39 +586,24 @@ function App() {
                       maxLength={254}
                     />
                   </label>
-                  <label>
-                    Password
-                    <input
-                      type="password"
-                      name="password"
-                      required
-                      autoComplete="new-password"
-                      aria-describedby="password-hint"
-                    />
-                    <small id="password-hint">
-                      At least 12 characters, up to 72 UTF-8 bytes.
-                    </small>
-                  </label>
-                  <label>
-                    Confirm password
-                    <input
-                      type="password"
-                      name="confirmation"
-                      required
-                      autoComplete="new-password"
-                    />
-                  </label>
+                  <PasswordField
+                    label="Password"
+                    name="password"
+                    meter
+                    autoComplete="new-password"
+                  />
+                  <PasswordField
+                    label="Confirm password"
+                    name="confirmation"
+                    autoComplete="new-password"
+                  />
                   {view === "admin-signup" && (
-                    <label>
-                      Admin invite code
-                      <input
-                        type="password"
-                        name="invite_code"
-                        autoComplete="off"
-                        required
-                        maxLength={1024}
-                      />
-                    </label>
+                    <PasswordField
+                      label="Admin invite code"
+                      name="invite_code"
+                      autoComplete="off"
+                      maxLength={1024}
+                    />
                   )}
                   <small>
                     Use an inbox you can access and a unique test password.
@@ -681,24 +679,16 @@ function App() {
                     </label>
                   )}
                   {view !== "forgot-password" && (
-                    <label>
-                      Password
-                      {!signingIn && " · 12+ characters, up to 72 UTF-8 bytes"}
-                      <input
-                        name={
-                          view === "reset-password"
-                            ? "new_password"
-                            : "password"
-                        }
-                        type="password"
-                        required
-                        minLength={12}
-                        autoComplete={
-                          signingIn ? "current-password" : "new-password"
-                        }
-                        maxLength={signingIn ? 256 : 128}
-                      />
-                    </label>
+                    <PasswordField
+                      label="Password"
+                      name={signingIn ? "password" : "new_password"}
+                      minLength={12}
+                      maxLength={signingIn ? 256 : 128}
+                      autoComplete={
+                        signingIn ? "current-password" : "new-password"
+                      }
+                      meter={!signingIn}
+                    />
                   )}
                   <button disabled={busy} className="primary">
                     {signingIn

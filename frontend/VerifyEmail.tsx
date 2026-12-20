@@ -63,6 +63,7 @@ export default function VerifyEmail({
         setUntil(Date.now() + 60000);
         setNow(Date.now());
         setDigits(Array(6).fill(""));
+        fields.current[0]?.focus();
         setNotice(
           "If verification is pending, check your inbox for a new code.",
         );
@@ -115,6 +116,8 @@ export default function VerifyEmail({
                 fields.current[i] = el;
               }}
               type="text"
+              autoFocus={i === 0 && !!initialEmail}
+              aria-invalid={!!error}
               inputMode="numeric"
               aria-label={"Digit " + (i + 1)}
               autoComplete={i === 0 ? "one-time-code" : "off"}

@@ -1,0 +1,131 @@
+.portal {
+  max-width: 1020px;
+  margin: var(--s6) auto;
+  display: grid;
+  border: var(--rule);
+  border-radius: var(--lg);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  grid-template-columns: minmax(0, 1fr);
+}
+.portal-art {
+  --brand-art: #00665c;
+  background: var(--brand-art);
+  color: white;
+  padding: var(--s4) var(--s5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s5);
+}
+.staff .portal-art {
+  --brand-art: #10242f;
+}
+.portal-art > div {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  font-size: var(--caption);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+}
+.portal-art > div svg {
+  color: var(--accent);
+}
+.portal-art > svg,
+.portal-art > strong,
+.portal-art > p {
+  display: none;
+}
+.portal .join {
+  width: 100%;
+  max-width: none;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  box-shadow: none;
+  background: var(--surface);
+  min-width: 0;
+  padding: clamp(var(--s4), 4vw, var(--s12));
+}
+.portal .join h1 {
+  color: var(--ink);
+}
+.portal .join input {
+  margin-top: var(--s1);
+  background: var(--soft);
+  color: var(--ink);
+  min-width: 0;
+}
+.portal .join input:focus {
+  border-color: var(--brand);
+  background: var(--surface);
+}
+.portal .join .otp-digits input {
+  padding-inline: 0;
+}
+.portal .join .otp-digits input:focus {
+  outline: 2px solid var(--brand);
+}
+.portal .join .otp-digits input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.portal .join [role="alert"] {
+  color: var(--danger);
+}
+.secret-field > div {
+  position: relative;
+}
+.secret-field > div input {
+  padding-right: var(--s12);
+}
+.secret-field button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: var(--s1);
+  top: 50%;
+  transform: translateY(-50%);
+  height: var(--target);
+  width: var(--target);
+  color: var(--muted);
+}
+.secret-field button:enabled:active {
+  transform: translateY(-50%);
+}
+.secret-field meter {
+  width: 100%;
+  display: block;
+  margin: var(--s1) 0;
+}
+.portal .join .primary:disabled {
+  opacity: 0.7;
+}
+@media (min-width: 820px) {
+  .portal {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .portal-art {
+    padding: clamp(var(--s6), 4vw, var(--s12));
+  }
+  .portal-art > svg,
+  .portal-art > strong,
+  .portal-art > p {
+    display: block;
+  }
+  .portal-art > strong {
+    font-size: clamp(2rem, 3vw, 3.2rem);
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+    max-width: 14ch;
+  }
+  .portal-art > svg {
+    width: 100%;
+    max-height: 310px;
+  }
+  .portal-art > p {
+    max-width: 35ch;
+    line-height: 1.6;
+  }
+}

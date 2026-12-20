@@ -1,3 +1,4 @@
+import { PasswordField } from "./AuthPanel";
 import { useState, type FormEvent } from "react";
 import { api, validNewPassword } from "./api";
 
@@ -158,34 +159,23 @@ export default function Customer({
       <details>
         <summary>Change password</summary>
         <form className="stack" onSubmit={submit("password")}>
-          <label>
-            Current password
-            <input
-              name="current_password"
-              required
-              type="password"
-              autoComplete="current-password"
-            />
-          </label>
-          <label>
-            New password
-            <input
-              name="new_password"
-              required
-              type="password"
-              autoComplete="new-password"
-              minLength={12}
-            />
-          </label>
-          <label>
-            Confirm new password
-            <input
-              name="confirmation"
-              required
-              type="password"
-              autoComplete="new-password"
-            />
-          </label>
+          <PasswordField
+            label="Current password"
+            name="current_password"
+            autoComplete="current-password"
+          />
+          <PasswordField
+            label="New password"
+            name="new_password"
+            autoComplete="new-password"
+            minLength={12}
+            meter
+          />
+          <PasswordField
+            label="Confirm new password"
+            name="confirmation"
+            autoComplete="new-password"
+          />
           <p>
             Use at least 12 characters and at most 72 UTF-8 bytes. Changing your
             password signs you out on every device.
