@@ -25,7 +25,9 @@ import { DemoScreen } from "./DemoPayment";
 import Payment from "./Payment";
 import { Bag, Checkout, Receipt, Timeline } from "./Checkout";
 import "./checkout.css";
-import Admin from "./Admin";
+import { lazy, Suspense } from "react";
+import "./admin.css";
+const Admin = lazy(() => import("./Admin"));
 import Home from "./Home";
 import { catalog, initial } from "./catalog";
 import Listing from "./Listing";
@@ -129,8 +131,23 @@ function App() {
               : view === "admin-login"
                 ? "Admin sign in"
                 : "Everyday goods";
-    document.title = "SUMEET KI DUKAAN · " + title;
-  }, [view]);
+    const labels: Partial<Record<View, string>> = {
+      detail: p?.name,
+      cart: "Shopping bag",
+      checkout: "Checkout",
+      orders: "Order history",
+      receipt: "Order details",
+      saved: "Wishlist",
+      account: "Your account",
+      admin: "Store dashboard",
+      "forgot-password": "Reset access",
+      "reset-password": "Choose password",
+    };
+    document.title =
+      "SUMEET KI DUKAAN · " +
+      (labels[view] ||
+        (view === "shop" && !landing ? f.q || "Products" : title));
+  }, [view, p, landing, f.q]);
   const run = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -465,7 +482,9 @@ function App() {
                 >
                   <span className="portrait">
                     <img
-                      src="/sumeet.png"
+                      src="/sumeet.webp"
+                      loading="lazy"
+                      decoding="async"
                       alt="Sumeet Kumar Monti"
                       width="720"
                       height="720"
@@ -557,7 +576,11 @@ function App() {
                 hasCart={!!cart.items.length}
               />
             )}
-            {view === "admin" && admin && <Admin />}
+            {view === "admin" && admin && (
+              <Suspense fallback={<Skeleton />}>
+                <Admin />
+              </Suspense>
+            )}
             <section
               className={
                 ["cart", "checkout", "receipt", "orders"].includes(view)

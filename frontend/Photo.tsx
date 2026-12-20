@@ -13,6 +13,8 @@ export default function Photo({
   if (p.images[index] && !bad)
     return (
       <img
+        loading="lazy"
+        decoding="async"
         src={p.images[index]}
         alt={p.name}
         onError={() => set(true)}
@@ -30,7 +32,7 @@ export function Sprite({ slug, name }: { slug: string; name: string }) {
       role={name ? "img" : "presentation"}
       aria-label={name || undefined}
       style={{
-        backgroundImage: "url(/" + Math.floor(i / 25) + ".png)",
+        backgroundImage: "url(/" + Math.floor(i / 25) + ".webp)",
         backgroundPosition:
           (i % 5) * 25 + "% " + (Math.floor(i / 5) % 5) * 25 + "%",
       }}

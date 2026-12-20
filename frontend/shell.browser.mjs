@@ -131,7 +131,7 @@ try {
             ? {
                 ...product,
                 price_cents: 249900,
-                images: ["/hero.png", "/0.png"],
+                images: ["/hero.webp", "/0.webp"],
               }
             : path.endsWith("/products")
               ? { items, total: items.length }
@@ -152,7 +152,7 @@ try {
     await fits();
     if (process.env.PREVIEW_DIR)
       await page.screenshot({
-        path: process.env.PREVIEW_DIR + "/" + width + ".png",
+        path: process.env.PREVIEW_DIR + "/" + width + ".webp",
         fullPage: true,
       });
     await btn("Next collection").click();

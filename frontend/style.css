@@ -59,7 +59,7 @@ textarea:focus-visible {
 .art {
   position: absolute;
   inset: 0 0 0 32%;
-  background: url(/hero.png) center center/cover no-repeat;
+  background: url(/hero.webp) center center/cover no-repeat;
   mask-image: linear-gradient(90deg, transparent, #000 26%);
   z-index: -1;
 }

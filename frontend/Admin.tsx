@@ -18,7 +18,7 @@ import {
   Wallet,
   TriangleAlert,
 } from "lucide-react";
-import "./admin.css";
+
 import Management, { type ManagementTab } from "./Management";
 type Day = { day: string; sales_cents: number; purchases: number };
 type Metrics = {
