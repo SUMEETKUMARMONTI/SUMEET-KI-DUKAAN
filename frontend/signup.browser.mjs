@@ -254,7 +254,7 @@ try {
       await btn("Orders").click();
       await page
         .locator("button.line")
-        .filter({ hasText: "cancelled" })
+        .filter({ hasText: "confirmed" })
         .first()
         .waitFor();
       await btn("Categories").click();
@@ -287,6 +287,7 @@ try {
       await btn("Reviews").click();
       await page.getByLabel("Review visibility").selectOption("true");
       await page.getByText("No matching reviews.").waitFor();
+      await checkReceipt(buyerEmail);
       console.log("Admin panel passed");
     }
     console.log(correctPath + " passed");
@@ -314,4 +315,27 @@ async function readCode(email) {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw Error("No verification message reached the test inbox");
+}
+
+async function checkReceipt(email) {
+  const inbox = "http://127.0.0.1:8025/api/v1";
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const list = await (await fetch(inbox + "/messages")).json();
+    const messages = list.messages.filter(
+      (m) =>
+        m.Subject.includes("confirmed") &&
+        m.To.some((r) => r.Address === email),
+    );
+    if (messages.length) {
+      assert.equal(messages.length, 1);
+      const detail = await (
+        await fetch(inbox + "/message/" + messages[0].ID)
+      ).json();
+      assert.match(detail.Text, /No money was charged/);
+      console.log("Customer receipt delivered to Mailpit");
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw Error("Missing demo order confirmation");
 }
