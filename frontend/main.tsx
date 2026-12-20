@@ -1,16 +1,6 @@
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  ShoppingBag,
-  ArrowRight,
-  ArrowLeft,
-  Plus,
-  Minus,
-  Trash2,
-  SlidersHorizontal,
-  ChevronDown,
-  Heart,
-} from "lucide-react";
+import { ArrowRight, ArrowLeft, Plus, Minus, Trash2 } from "lucide-react";
 import {
   api,
   session,
@@ -34,13 +24,15 @@ import VerifyEmail from "./VerifyEmail";
 import { DemoScreen } from "./DemoPayment";
 import Payment from "./Payment";
 import Admin from "./Admin";
-import Reviews from "./Reviews";
 import Home from "./Home";
-import Photo from "./Photo";
+import { catalog, initial } from "./catalog";
+import Listing from "./Listing";
+import { ProductCard, ProductDetail } from "./Product";
 import "@fontsource-variable/inter/wght.css";
 import "./style.css";
 import "./system.css";
 import "./home.css";
+import "./products.css";
 import { Navbar, Footer } from "./StoreShell";
 import { Toast, Skeleton, EmptyState, Pagination } from "./ui";
 
@@ -60,15 +52,6 @@ type View =
   | "account"
   | "saved";
 const empty: Cart = { items: [], total_cents: 0 };
-const initial = {
-  category: "",
-  q: "",
-  sort: "featured",
-  page: 1,
-  min_price: "",
-  max_price: "",
-  in_stock: "",
-};
 function App() {
   const [landing, setLanding] = useState(true);
   const [verification, setVerification] = useState<{
@@ -83,14 +66,12 @@ function App() {
     [email, setEmail] = useState(""),
     [cart, setCart] = useState(empty),
     [p, setProduct] = useState<Product>(),
-    [gallery, setGallery] = useState(0),
     [qty, setQuantity] = useState(1);
   const [categories, setCategories] = useState<
       { name: string; slug: string }[]
     >([]),
     [f, setFilters] = useState(initial),
-    [search, setSearch] = useState(""),
-    [filters, setFiltersOpen] = useState(false);
+    [search, setSearch] = useState("");
   const [list, setProducts] = useState<Product[]>([]),
     [total, setTotal] = useState(0),
     [loading, setLoading] = useState(true),
@@ -191,13 +172,7 @@ function App() {
     let stale = false;
     setLoading(true);
     setFailure("");
-    const params = new URLSearchParams({ page_size: "12" });
-    for (const [k, v] of Object.entries(f))
-      if (v !== "") params.set(k, String(v));
-    Promise.all([
-      api<{ items: Product[]; total: number }>("products?" + params),
-      api<typeof categories>("categories"),
-    ])
+    Promise.all([catalog(f, () => stale), api<typeof categories>("categories")])
       .then(([d, c]) => {
         if (!stale) {
           setProducts(d.items);
@@ -224,14 +199,12 @@ function App() {
   };
   const home = () => {
     setSearch("");
-    setFiltersOpen(false);
     browse(initial, false);
   };
   const show = (id: number) =>
     run(async () => {
       setProduct(await api<Product>("products/" + id));
       setQuantity(1);
-      setGallery(0);
       go("detail");
     });
   const bag = () =>
@@ -241,22 +214,21 @@ function App() {
           setCart(await api<Cart>("cart"));
           go("cart");
         });
-  const add = (product: Product, n: number) => {
+  const add = (product: Product, n: number, buy = false) => {
     if (!email) {
       setProduct(product);
       setQuantity(n);
-      setGallery(0);
       login("detail");
       return;
     }
     run(async () => {
-      setCart(
-        await api<Cart>("cart/items", "POST", {
-          product_id: product.id,
-          quantity: n,
-        }),
-      );
-      setToast("Added to your bag");
+      const next = await api<Cart>("cart/items", "POST", {
+        product_id: product.id,
+        quantity: n,
+      });
+      setCart(next);
+      if (buy) go(next.items.some((i) => !i.available) ? "cart" : "checkout");
+      else setToast("Added to your bag");
     });
   };
   const update = (id: number, n: number) =>
@@ -386,43 +358,22 @@ function App() {
     setSaved(next);
     localStorage.setItem("favorites-inr", JSON.stringify(next));
   };
+  const actions = (p: Product) => ({
+    p,
+    busy,
+    admin,
+    add,
+    saved: saved.some((s) => s.id === p.id),
+    save: () => toggle(p),
+  });
   const cards = (items: Product[]) => (
     <div className="cards">
       {items.map((item) => (
-        <article key={item.id}>
-          <button className="picture" onClick={() => show(item.id)}>
-            <Photo p={item} />
-          </button>
-          <button
-            className="heart"
-            aria-label={"Save " + item.name}
-            aria-pressed={saved.some((s) => s.id === item.id)}
-            onClick={() => toggle(item)}
-          >
-            <Heart size={18} />
-          </button>
-          <div className="row">
-            <button className="text-left" onClick={() => show(item.id)}>
-              <small>{item.category.name}</small>
-              <strong>{item.name}</strong>
-              {money(item.price_cents)}
-            </button>
-            {item.stock ? (
-              !admin && (
-                <button
-                  className="circle"
-                  disabled={busy}
-                  aria-label={"Add " + item.name}
-                  onClick={() => add(item, 1)}
-                >
-                  <Plus size={19} />
-                </button>
-              )
-            ) : (
-              <small>Sold out</small>
-            )}
-          </div>
-        </article>
+        <ProductCard
+          key={item.id}
+          {...actions(item)}
+          show={() => show(item.id)}
+        />
       ))}
     </div>
   );
@@ -549,127 +500,43 @@ function App() {
               </Home>
             ) : (
               <section ref={grid} className="catalog">
-                <div className="row">
-                  <h2>
-                    {f.q
-                      ? "Results for “" + f.q + "”"
-                      : f.category
-                        ? categories.find((c) => c.slug === f.category)?.name
-                        : "Shop essentials"}
-                  </h2>
-                  <div className="tools">
-                    <button
-                      className="pill"
-                      aria-expanded={filters}
-                      onClick={() => setFiltersOpen(!filters)}
-                    >
-                      <SlidersHorizontal size={16} />
-                      Filters
-                    </button>
-                    <label className="pill">
-                      <select
-                        aria-label="Sort products"
-                        value={f.sort}
-                        onChange={(e) => browse({ sort: e.target.value })}
-                      >
-                        <option value="featured">Featured</option>
-                        <option value="newest">Newest</option>
-                        <option value="price_asc">Price: low to high</option>
-                        <option value="price_desc">Price: high to low</option>
-                        <option value="name">Name</option>
-                      </select>
-                      <ChevronDown size={15} />
-                    </label>
-                  </div>
-                </div>
-                <div className="tabs">
-                  {[{ name: "All products", slug: "" }, ...categories].map(
-                    (c) => (
+                <Listing
+                  filters={f}
+                  categories={categories}
+                  browse={browse}
+                  reset={links.all}
+                  total={total}
+                  loading={loading}
+                >
+                  {loading ? (
+                    <Skeleton />
+                  ) : failure ? (
+                    <div>
+                      {failure}{" "}
                       <button
-                        key={c.slug}
-                        className={
-                          "pill " + (f.category === c.slug ? "selected" : "")
-                        }
-                        onClick={() => browse({ category: c.slug })}
+                        className="underline"
+                        onClick={() => setFilters({ ...f })}
                       >
-                        {c.name}
+                        Retry
                       </button>
-                    ),
+                    </div>
+                  ) : total ? (
+                    cards(list)
+                  ) : (
+                    <EmptyState title="No matching products.">
+                      <button className="underline" onClick={links.all}>
+                        Clear filters
+                      </button>
+                    </EmptyState>
                   )}
-                </div>
-                {filters && (
-                  <form
-                    className="filters"
-                    key={JSON.stringify(f)}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const d = new FormData(e.currentTarget);
-                      const cents = (key: string) =>
-                        d.get(key)
-                          ? String(Math.round(Number(d.get(key)) * 100))
-                          : "";
-                      browse({
-                        min_price: cents("min"),
-                        max_price: cents("max"),
-                        in_stock: d.has("stock") ? "true" : "",
-                      });
-                    }}
-                  >
-                    {["min", "max"].map((v, i) => (
-                      <label key={v}>
-                        {i ? "Maximum" : "Minimum"} ₹
-                        <input
-                          type="number"
-                          name={v}
-                          min="0"
-                          step=".01"
-                          defaultValue={
-                            (i ? f.max_price : f.min_price)
-                              ? Number(i ? f.max_price : f.min_price) / 100
-                              : ""
-                          }
-                        />
-                      </label>
-                    ))}
-                    <label>
-                      <input
-                        type="checkbox"
-                        name="stock"
-                        defaultChecked={!!f.in_stock}
-                      />{" "}
-                      In stock
-                    </label>
-                    <button className="primary">Apply</button>
-                    <button type="button" onClick={home}>
-                      Reset
-                    </button>
-                  </form>
-                )}
-                {loading ? (
-                  <Skeleton />
-                ) : failure ? (
-                  <div>
-                    {failure}{" "}
-                    <button className="underline" onClick={home}>
-                      Retry
-                    </button>
-                  </div>
-                ) : total ? (
-                  cards(list)
-                ) : (
-                  <EmptyState title="No matching products.">
-                    <button className="underline" onClick={home}>
-                      Clear filters
-                    </button>
-                  </EmptyState>
-                )}
-                {!loading && !failure && total > 12 && (
-                  <Pagination
-                    page={f.page}
-                    pages={Math.ceil(total / 12)}
-                    onPage={(page) => browse({ page })}
-                  />
-                )}
+                  {!loading && !failure && total > 12 && (
+                    <Pagination
+                      page={f.page}
+                      pages={Math.ceil(total / 12)}
+                      onPage={(page) => browse({ page })}
+                    />
+                  )}
+                </Listing>{" "}
               </section>
             )}
           </>
@@ -695,60 +562,18 @@ function App() {
               </>
             )}
             {view === "detail" && p && (
-              <div className="detail">
-                <div>
-                  <div className="picture">
-                    <Photo key={gallery} p={p} index={gallery} />
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {p.images.map((url, i) => (
-                      <button key={i} onClick={() => setGallery(i)}>
-                        <img width="60" src={url} alt={"View " + (i + 1)} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="stack">
-                  <small>{p.category.name}</small>
-                  <h2>{p.name}</h2>
-                  <b className="text-2xl">{money(p.price_cents)}</b>
-                  <p>{p.description}</p>
-                  <p>{p.stock ? p.stock + " in stock" : "Sold out"}</p>
-                  {!admin && !!p.stock && (
-                    <>
-                      <label>
-                        Quantity
-                        <input
-                          type="number"
-                          min="1"
-                          max={Math.min(999, p.stock)}
-                          value={qty}
-                          onChange={(e) => setQuantity(Number(e.target.value))}
-                        />
-                      </label>
-                      <button
-                        disabled={
-                          busy ||
-                          qty < 1 ||
-                          qty > p.stock ||
-                          !Number.isInteger(qty)
-                        }
-                        className="primary"
-                        onClick={() => add(p, qty)}
-                      >
-                        {email ? "Add to bag" : "Sign in to shop"}{" "}
-                        <ShoppingBag size={18} />
-                      </button>
-                    </>
-                  )}
-                  {!admin && <button onClick={bag}>View bag</button>}
-                </div>
-              </div>
+              <ProductDetail
+                key={p.id}
+                {...actions(p)}
+                logged={!!email}
+                quantity={qty}
+                change={setQuantity}
+                bag={bag}
+                cards={cards}
+                hasCart={!!cart.items.length}
+              />
             )}
             {view === "admin" && admin && <Admin />}
-            {view === "detail" && p && (
-              <Reviews key={p.id} id={p.id} logged={!!email} admin={admin} />
-            )}
             <section className="stack narrow">
               {view === "verify-email" && (
                 <VerifyEmail

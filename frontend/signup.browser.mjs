@@ -197,6 +197,10 @@ try {
         await page.locator("textarea").inputValue(),
         "12 Market Street, Pune",
       );
+      await btn("Back to shop").click();
+      await page.locator(".product-tile .picture").first().click();
+      await btn("Buy now").click();
+      await page.getByLabel("Saved addresses").selectOption({ index: 1 });
       await btn("Reserve and continue").click();
       await page.locator(".demo-pay > svg").first().waitFor();
       const link = page.getByRole("link", { name: "Open demo on this device" });

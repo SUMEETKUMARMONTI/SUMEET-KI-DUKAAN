@@ -12,7 +12,7 @@ export interface Product {
   description: string;
   price_cents: number;
   stock: number;
-  category: { name: string };
+  category: { name: string; slug: string };
   images: string[];
 }
 export interface Line {

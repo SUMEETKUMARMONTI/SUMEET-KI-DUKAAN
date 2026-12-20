@@ -1,10 +1,61 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { api } from "./api";
-type Listing = {
-  average: number | null;
-  total: number;
-  items: { id: number; body: string; rating: number; created_at: string }[];
-};
+import { invalidateRating, type Listing } from "./catalog";
+import { StarRating } from "./ui";
+function Breakdown({
+  data,
+  path,
+  page,
+}: {
+  data: Listing;
+  path: string;
+  page: number;
+}) {
+  const [counts, set] = useState<number[]>();
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    let live = true;
+    async function count() {
+      const ratings = new Map<number, number>();
+      for (let n = 1; live && n <= Math.ceil(data.total / 5); n++) {
+        const batch =
+          n === page ? data : await api<Listing>(path + "?page=" + n);
+        for (const item of batch.items) ratings.set(item.id, item.rating);
+      }
+      if (!live) return;
+      if (ratings.size !== data.total) throw Error("Reviews changed");
+      const buckets = [0, 0, 0, 0, 0, 0];
+      for (const score of ratings.values()) buckets[score]++;
+      set(buckets);
+    }
+    void count().catch(() => {
+      if (live) fail(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [path, data.total]);
+  if (failed) return <small>Rating breakdown unavailable.</small>;
+  if (!counts) return <small>Counting ratings…</small>;
+  return (
+    <div className="breakdown">
+      {[5, 4, 3, 2, 1].map((n) => {
+        const count = counts[n];
+        return (
+          <div key={n}>
+            <span>{n} stars</span>
+            <progress
+              aria-label={n + " stars"}
+              max={data.total}
+              value={count}
+            />
+            <span>{count}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 export default function Reviews({
   id,
   logged,
@@ -44,6 +95,7 @@ export default function Reviews({
         body: form.get("body"),
       });
       setPage(1);
+      invalidateRating(id);
       setPosted(true);
     } catch (e) {
       fail((e as Error).message);
@@ -65,9 +117,12 @@ export default function Reviews({
                 (data.total === 1 ? " review" : " reviews")
               : "No reviews yet"}
           </strong>
+          {data.total > 0 && (
+            <Breakdown key={data.total} data={data} path={path} page={page} />
+          )}
           {data.items.map((i) => (
             <div key={i.id}>
-              <b>{"★".repeat(i.rating)}</b> · Verified buyer ·{" "}
+              <StarRating value={i.rating} /> Verified buyer ·{" "}
               {new Date(i.created_at).toLocaleDateString()}
               <p className="whitespace-pre-wrap">{i.body}</p>
             </div>

@@ -23,7 +23,8 @@ try {
       stock: 4,
       images: [],
       slug: "pebble-pocket-speaker",
-      category: { name: "Audio" },
+      category: { name: "Audio", slug: "audio" },
+      description: "A portable speaker for your desk.",
     };
     const categories = [
       "Audio",
@@ -41,13 +42,34 @@ try {
         name: "Test product " + i,
       })),
     ];
-    await page.route("**/api/v1/**", (route) =>
-      route.fulfill({
-        json: route.request().url().includes("products?")
-          ? { items, total: items.length }
-          : categories,
-      }),
-    );
+    await page.route("**/api/v1/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const rating = path.includes("/1/") ? 5 : 2;
+      return route.fulfill({
+        json: path.endsWith("/reviews")
+          ? {
+              average: rating,
+              total: 1,
+              items: [
+                {
+                  id: 1,
+                  rating,
+                  body: "Great sound",
+                  created_at: "2026-01-01",
+                },
+              ],
+            }
+          : path.endsWith("/products/1")
+            ? {
+                ...product,
+                price_cents: 249900,
+                images: ["/hero.png", "/0.png"],
+              }
+            : path.endsWith("/products")
+              ? { items, total: items.length }
+              : categories,
+      });
+    });
     await page.goto("http://127.0.0.1:4183/");
     const btn = (name) => page.getByRole("button", { name, exact: true });
     await btn("Add Pebble Pocket Speaker").waitFor();
@@ -77,6 +99,37 @@ try {
     await page.keyboard.press("Escape");
     await btn("Kitchen").click();
     await page.getByRole("heading", { name: "Kitchen" }).waitFor();
+    await btn("List view").click();
+    await fits();
+    if (width < 900) await btn("Filters").click();
+    await page.getByLabel("Customer rating").selectOption("4");
+    await page.getByLabel("Min ₹").fill("200");
+    await page.getByLabel("Max ₹").fill("100");
+    assert.equal(await btn("Apply filters").isEnabled(), false);
+    await page.getByLabel("Max ₹").fill("3000");
+    await btn("Apply filters").click();
+    await page.getByText("1 product", { exact: true }).waitFor();
+    await btn("Grid view").click();
+    await btn("View Pebble Pocket Speaker").click();
+    await page.getByText("Only 4 left").waitFor();
+    await page.locator("del").waitFor();
+    await btn("Image 2").click();
+    await btn("Zoom product image").click();
+    await page.getByRole("dialog").waitFor();
+    await page.keyboard.press("Escape");
+    await btn("Increase quantity").click();
+    assert.equal(
+      await page.getByLabel("Quantity", { exact: true }).inputValue(),
+      "2",
+    );
+    await page.getByRole("tab", { name: "Specifications" }).click();
+    await page.getByText("Product code").waitFor();
+    await page.getByRole("tab", { name: "Reviews" }).click();
+    await page.getByText("Great sound").waitFor();
+    await page.getByRole("heading", { name: "More in Audio" }).waitFor();
+    await fits();
+    await btn("Buy now").click();
+    await btn("Sign in").waitFor();
     await btn("SUMEET KI DUKAAN").click();
     await btn("Shop audio").waitFor();
     const search = page.getByRole("combobox", { name: "Search products" });
