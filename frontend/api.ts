@@ -41,11 +41,18 @@ export async function loadAccount() {
   return { profile, cart };
 }
 
-export const money = (n: number, currency = "INR") =>
-  new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
-    style: "currency",
-    currency,
-  }).format(n / 100);
+const formatters = new Map<string, Intl.NumberFormat>();
+export function money(n: number, currency = "INR") {
+  let formatter = formatters.get(currency);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency,
+    });
+    formatters.set(currency, formatter);
+  }
+  return formatter.format(n / 100);
+}
 let tokens: Pair | null = null;
 let generation = 0;
 export const session = (pair: Pair | null) => {

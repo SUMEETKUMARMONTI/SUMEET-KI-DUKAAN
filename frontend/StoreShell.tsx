@@ -210,11 +210,19 @@ export function Navbar(props: Props) {
             </Dropdown>
           </div>
           {bag && (
-            <button className="bag-btn" aria-label="Shopping bag" onClick={bag}>
+            <button
+              className="bag-btn"
+              aria-describedby="bag-count"
+              aria-label="Shopping bag"
+              onClick={bag}
+            >
               <ShoppingBag />
-              <b aria-live="polite">{count}</b>
+              <b aria-hidden="true">{count}</b>
             </button>
           )}
+          <span id="bag-count" className="sr-only" aria-live="polite">
+            {count} items
+          </span>
         </nav>
         {drawer && (
           <Modal drawer title="Menu" close={() => set(false)}>

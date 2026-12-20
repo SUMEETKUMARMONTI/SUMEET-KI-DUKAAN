@@ -331,3 +331,24 @@
     flex: 1;
   }
 }
+
+/* Defer layout of below-the-fold collections while keeping find-in-page and keyboard access. */
+.landing > .home-block:not(:nth-child(2)),
+.landing > .assurances,
+.landing > .daily,
+.landing > .welcome,
+.store-footer {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 240px;
+}
+.landing > .home-block:has(.cards) {
+  contain-intrinsic-block-size: auto 465px;
+}
+@media (max-width: 720px) {
+  .landing > .home-block:has(.cards) {
+    contain-intrinsic-block-size: auto 690px;
+  }
+  .store-footer {
+    contain-intrinsic-block-size: auto 630px;
+  }
+}
