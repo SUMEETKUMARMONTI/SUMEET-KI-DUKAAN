@@ -8,11 +8,29 @@
 
 SUMEET KI DUKAAN is a full-stack store built around a checkout problem. When two customers try to buy the last speaker, only one should get an order. The other should keep their cart. A PostgreSQL concurrency test checks both outcomes.
 
-![SUMEET KI DUKAAN storefront, Audio category and Pebble Pocket Speaker details](docs/demo.gif)
+![SUMEET KI DUKAAN homepage](docs/screenshots/store-desktop-light.jpg)
 
-**Try it** — Select **Shop audio**, open **Pebble Pocket Speaker** and check its stock and reviews. The [free Render service](https://render.com/docs/free) can take about a minute to wake up. Its database expires after 30 days. Use fictional details. Stripe test payments and email delivery are disabled on the public instance.
+**Try it** — Choose **Shop audio**, open **Pebble Pocket Speaker**, and explore the image gallery and reviews. A cold start on the [free Render service](https://render.com/docs/free) can delay the first request. Use a real inbox for verification and a fictional shipping address. The demo QR confirms the order, releases stock and queues a receipt. There is no charge or shipment.
 
-[Desktop screenshot](docs/storefront.jpg) · [Product details](docs/product.jpg) · [Mobile screenshot](docs/mobile.jpg)
+## Screenshots
+
+These are production-build previews using the 50-product seed catalog and simulated public API responses. No customer data appears in the screenshots.
+
+| Page | Desktop | Mobile |
+| --- | --- | --- |
+| Home | [Light](docs/screenshots/store-desktop-light.jpg) · [Dark](docs/screenshots/store-desktop-dark.jpg) | [Light](docs/screenshots/store-mobile-light.jpg) · [Dark](docs/screenshots/store-mobile-dark.jpg) |
+| Product listing | [Light](docs/screenshots/category-desktop-light.jpg) · [Dark](docs/screenshots/category-desktop-dark.jpg) | [Light](docs/screenshots/category-mobile-light.jpg) · [Dark](docs/screenshots/category-mobile-dark.jpg) |
+| Product details | [Light](docs/screenshots/product-desktop-light.jpg) · [Dark](docs/screenshots/product-desktop-dark.jpg) | [Light](docs/screenshots/product-mobile-light.jpg) · [Dark](docs/screenshots/product-mobile-dark.jpg) |
+| Customer login | [Light](docs/screenshots/login-desktop-light.jpg) · [Dark](docs/screenshots/login-desktop-dark.jpg) | [Light](docs/screenshots/login-mobile-light.jpg) · [Dark](docs/screenshots/login-mobile-dark.jpg) |
+
+## Design Decisions
+
+- Deep teal (#00665C) marks primary actions. Marigold (#FFB547) highlights the bag count and rotating daily pick. The dark theme uses mint (#67DED0) on charcoal (#101918).
+- Self-hosted Inter and Lucide icons keep typography and navigation consistent without external font calls.
+- Shared controls live in `frontend/ui.tsx`. CSS variables in `frontend/system.css` define colour, spacing, focus, radius and motion. Native dialogs, keyboard navigation, reduced-motion rules and explicit labels support accessible interaction.
+- A category gallery shares the product image sheets. Local WebP variants reduce transfer size. Only the admin workspace loads its own JavaScript chunk.
+- Trending is editorial. The daily pick rotates at midnight IST. Price comparisons reflect higher prices observed on this device. Newsletter, coupon and local image upload are previews. Persist product photos with hosted URLs.
+- Run `npm run test:shell` inside `frontend` after `npm ci` with Edge on Windows or Chrome elsewhere. It uses isolated responses at 360, 768, 1280 and 1920 px. The CI integration job separately exercises the PostgreSQL, Redis and Mailpit stack.
 
 ## Features
 
@@ -35,9 +53,9 @@ Open the [store](http://localhost:5173), [Swagger UI](http://localhost:8000/docs
 
 No payment keys are needed for browsing. See the [Stripe walkthrough](docs/guide.md#stripe-sandbox-walkthrough) for optional .env settings and the [admin guide](docs/guide.md#admin-dashboard-and-reviews) for local role setup.
 
-## Step 6 preview · Email verification
+## Email verification
 
-This branch requires new customers and invited admins to verify their email before signing in. Test locally with [Mailpit](http://localhost:8025) and the [verification walkthrough](docs/guide.md#step-6--signup-verification-on-the-feature-branch). Configure an outbound sender before rolling out this change.
+The store requires new customers and invited admins to verify their email before signing in. Test locally with [Mailpit](http://localhost:8025) and the [verification walkthrough](docs/guide.md#step-6--signup-verification-on-the-feature-branch). Configure an outbound sender before rolling out this change.
 
 ## Sign in and sign up
 

@@ -21,12 +21,15 @@ import {
 } from "./api";
 import Customer, { type Panel } from "./Customer";
 import VerifyEmail from "./VerifyEmail";
-import { DemoScreen } from "./DemoPayment";
-import Payment from "./Payment";
+
 import { Bag, Checkout, Receipt, Timeline } from "./Checkout";
 import "./checkout.css";
 import { lazy, Suspense } from "react";
 import "./admin.css";
+const Payment = lazy(() => import("./Payment"));
+const DemoScreen = lazy(() =>
+  import("./DemoPayment").then((m) => ({ default: m.DemoScreen })),
+);
 const Admin = lazy(() => import("./Admin"));
 import Home from "./Home";
 import { catalog, initial } from "./catalog";
@@ -965,11 +968,13 @@ function App() {
                     (waiting ? (
                       <p>Waiting for payment confirmation…</p>
                     ) : (
-                      <Payment
-                        key={order.id}
-                        order={order}
-                        done={() => setWaiting(true)}
-                      />
+                      <Suspense fallback={<Skeleton />}>
+                        <Payment
+                          key={order.id}
+                          order={order}
+                          done={() => setWaiting(true)}
+                        />
+                      </Suspense>
                     ))}
                   {order.status === "pending" && !waiting && (
                     <button
@@ -1010,5 +1015,11 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  location.hash.startsWith("#demo-payment/") ? <DemoScreen /> : <App />,
+  location.hash.startsWith("#demo-payment/") ? (
+    <Suspense fallback={<Skeleton />}>
+      <DemoScreen />
+    </Suspense>
+  ) : (
+    <App />
+  ),
 );

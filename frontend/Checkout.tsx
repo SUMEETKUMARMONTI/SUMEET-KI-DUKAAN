@@ -14,7 +14,9 @@ import {
 import { money, type Cart, type Line, type Order } from "./api";
 import { Button, EmptyState, Input } from "./ui";
 import type { Panel } from "./Customer";
-import { stripeEnabled } from "./Payment";
+const stripeEnabled = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY?.startsWith(
+  "pk_test_",
+);
 
 type Edit = {
   busy: boolean;

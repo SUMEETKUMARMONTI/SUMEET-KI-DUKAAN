@@ -152,7 +152,7 @@ try {
     await fits();
     if (process.env.PREVIEW_DIR)
       await page.screenshot({
-        path: process.env.PREVIEW_DIR + "/" + width + ".webp",
+        path: process.env.PREVIEW_DIR + "/" + width + ".png",
         fullPage: true,
       });
     await btn("Next collection").click();
