@@ -113,6 +113,8 @@ def main() -> None:
     if os.getenv("BREVO_PREFLIGHT") == "1":
         check_rollout_mail()
     for module, args in [("alembic", ["upgrade", "head"]), ("app.seed", [])]:
+        if module == "app.seed" and os.getenv("SEED_ON_START") == "false":
+            continue
         subprocess.run([sys.executable, "-m", module, *args], check=True)
     uvicorn.run(
         build_app(Path("public")),

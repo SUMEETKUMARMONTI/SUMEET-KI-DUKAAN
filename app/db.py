@@ -5,6 +5,7 @@ from typing import Literal, Self
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 
@@ -106,7 +107,16 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
-engine = create_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
+is_neon = (make_url(settings.database_url).host or "").endswith(".neon.tech")
+engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    hide_parameters=True,
+    pool_size=2 if is_neon else 5,
+    max_overflow=2 if is_neon else 10,
+    pool_timeout=10 if is_neon else 30,
+    pool_recycle=300 if is_neon else -1,
+)
 
 
 def get_session() -> Iterator[Session]:
