@@ -580,6 +580,7 @@ export default function Admin() {
                   <option value="">All statuses</option>
                   {[
                     "pending",
+                    "confirmed",
                     "paid",
                     "shipped",
                     "delivered",

@@ -47,7 +47,7 @@ function Card({ order, done }: { order: Order; done: () => void }) {
 export default function Payment(props: { order: Order; done: () => void }) {
   return (
     <>
-      <DemoQR order={props.order} />
+      {!stripe && <DemoQR order={props.order} />}
       {stripe && <StripePayment {...props} />}
     </>
   );

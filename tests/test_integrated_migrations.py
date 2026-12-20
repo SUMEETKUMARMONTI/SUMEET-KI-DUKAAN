@@ -50,7 +50,7 @@ def test_merge_upgrade(
     with engine.begin() as conn:
         assert conn.execute(
             text("SELECT version_num FROM alembic_version")
-        ).scalars().all() == ["0010"]
+        ).scalars().all() == ["0011"]
         assert (
             conn.scalar(text("SELECT held FROM confirmations WHERE sent_at IS NULL"))
             == 1

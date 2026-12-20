@@ -97,7 +97,7 @@ class Order(Entity):
     __table_args__ = (
         CheckConstraint("total_cents >= 0"),
         CheckConstraint(
-            "status IN ('pending','paid','shipped','delivered','cancelled','refunded')"
+            "status IN ('pending','confirmed','paid','shipped','delivered','cancelled','refunded')"
         ),
     )
 

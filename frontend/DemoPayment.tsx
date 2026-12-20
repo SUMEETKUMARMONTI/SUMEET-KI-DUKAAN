@@ -1,15 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ScanLine, CircleCheck } from "lucide-react";
-import { money, type Order } from "./api";
+import { api, money, type Order } from "./api";
 
 export function DemoQR({ order }: { order: Order }) {
+  const [proof, setProof] = useState("");
+  const [error, fail] = useState(false);
+  useEffect(() => {
+    void api<{ proof: string }>("payments/orders/" + order.id + "/demo", "POST")
+      .then((r) => setProof(r.proof))
+      .catch(() => fail(true));
+  }, [order.id]);
+  if (error)
+    return <p>Demo unavailable. Refresh the order to check its status.</p>;
+  if (!proof) return <p>Preparing checkout…</p>;
   const link =
     location.origin +
     "/#demo-payment/" +
     (order.currency ?? "INR") +
     "/" +
-    order.total_cents;
+    order.total_cents +
+    "/" +
+    order.id +
+    "/" +
+    proof;
   return (
     <section className="demo-pay" aria-label="QR payment demo">
       <div className="demo-label">
@@ -24,7 +38,10 @@ export function DemoQR({ order }: { order: Order }) {
         marginSize={4}
         title="Scan with your phone camera for a payment simulation"
       />
-      <p>Use your phone camera. No money moves and your order stays pending.</p>
+      <p>
+        Use your phone camera. Only share this QR with your own device. It
+        confirms a demo order without charging you.
+      </p>
       <a
         className="primary"
         href={link}
@@ -39,7 +56,12 @@ export function DemoQR({ order }: { order: Order }) {
 
 export function DemoScreen() {
   const [done, finish] = useState(false);
-  const match = /^#demo-payment\/(INR|USD)\/(\d{1,10})$/.exec(location.hash);
+  const [busy, setBusy] = useState(false);
+  const [error, fail] = useState("");
+  const match =
+    /^#demo-payment\/(INR|USD)\/(\d{1,10})\/(\d+)\/([a-f0-9]{64})$/.exec(
+      location.hash,
+    );
   return (
     <main className="demo-shell">
       <section className="demo-pay">
@@ -52,15 +74,38 @@ export function DemoScreen() {
             {done && <CircleCheck size={50} color="#216249" />}
             <strong>{money(Number(match[2]), match[1])}</strong>
             {done ? (
-              <h2>Simulation complete</h2>
+              <h2>Order confirmed</h2>
             ) : (
-              <button className="primary" onClick={() => finish(true)}>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  fail("");
+                  try {
+                    await api(
+                      "payments/orders/" + match[3] + "/demo/confirm",
+                      "POST",
+                      { proof: match[4] },
+                      false,
+                    );
+                    finish(true);
+                  } catch {
+                    fail(
+                      "Could not confirm. Check the order status and scan a fresh QR if still pending.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
                 Simulate payment
               </button>
             )}
+            <p role="alert">{error}</p>
             <p>
               {done
-                ? "No money was transferred. Your order is still pending. You can close this tab."
+                ? "Your demo confirmation email is queued. No money was charged and nothing will ship."
                 : "This is a practice payment. No bank details or UPI PIN needed."}
             </p>
           </>

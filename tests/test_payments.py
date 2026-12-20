@@ -211,3 +211,34 @@ def test_payment_configuration(
         db.get(Order, 1).total_cents = 49
         db.commit()
     assert c.post(path).status_code == 422
+
+
+def test_demo_confirmation(
+    payment: tuple[TestClient, Engine, Mock], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A scan releases stock and queues one honest customer email."""
+    c, engine, _ = payment
+    url = "payments/orders/1/demo"
+    assert c.post(url).status_code == 409
+    monkeypatch.setattr(settings, "stripe_secret_key", None)
+    proof = c.post(url).json()
+    send = Mock()
+    monkeypatch.setattr(jobs, "deliver", send)
+    with Session(engine) as db:
+        stock = db.get(Product, 1).stock
+        email = db.get(User, db.get(Order, 1).user_id).email
+    url += "/confirm"
+    assert c.post(url, json={"proof": "0" * 64}).status_code == 403
+    for _ in range(2):
+        assert c.post(url, json=proof).json() == {"status": "confirmed"}
+    assert c.get("orders/1").json()["status"] == "confirmed"
+    with Session(engine) as db:
+        assert db.get(Product, 1).stock == stock + 1
+        receipt = db.scalars(select(Confirmation)).one()
+        jobs.confirm.run(receipt.id)
+        jobs.confirm.run(receipt.id)
+    send.assert_called_once()
+    msg = send.call_args.args[0]
+    assert msg["To"] == email
+    assert "confirmed" in msg["Subject"]
+    assert "No money was charged" in msg.get_content()

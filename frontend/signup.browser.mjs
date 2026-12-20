@@ -202,7 +202,10 @@ try {
       const link = page.getByRole("link", { name: "Open demo on this device" });
       const url = await link.getAttribute("href");
       assert.equal(new URL(url).origin, origin);
-      assert.match(new URL(url).hash, /^#demo-payment\/INR\/\d+$/);
+      assert.match(
+        new URL(url).hash,
+        /^#demo-payment\/INR\/\d+\/\d+\/[a-f0-9]{64}$/,
+      );
       const pixels = await page
         .locator(".demo-pay > svg")
         .evaluate(async (svg) => {
@@ -225,17 +228,13 @@ try {
       await link.click();
       const demo = await popup;
       await demo.getByRole("button", { name: "Simulate payment" }).click();
-      await demo.getByText("Simulation complete").waitFor();
+      await demo.getByText("Order confirmed").waitFor();
       await demo.close();
-      await btn("Refresh status").click();
-      await page.getByText("pending", { exact: true }).waitFor();
-      await btn("Cancel order").waitFor();
-
-      page.once("dialog", (dialog) => dialog.accept());
-      await btn("Cancel order").click();
-      await page.getByText("cancelled", { exact: true }).waitFor();
+      await page
+        .getByText("confirmed", { exact: true })
+        .waitFor({ timeout: 15000 });
       await btn("Order history").click();
-      await page.getByText("cancelled", { exact: true }).waitFor();
+      await page.getByText("confirmed", { exact: true }).waitFor();
       await btn("Account").click();
       await page.getByText("Change password", { exact: true }).click();
       const replacement = randomUUID();

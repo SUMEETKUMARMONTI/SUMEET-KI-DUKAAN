@@ -80,3 +80,51 @@ def process(db: Session, event: dict[str, Any]) -> None:
         restore(db, order)
         order.status = "cancelled"
     db.commit()
+
+
+def _proof(order: Order) -> str:
+    import hmac
+
+    from app.db import settings
+
+    created = order.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    if (
+        settings.stripe_secret_key
+        or order.payment_intent_id
+        or created + TTL <= datetime.now(UTC)
+    ):
+        raise HTTPException(409, "Demo unavailable or expired")
+    payload = f"demo:{order.id}:{order.user_id}:{created.timestamp()}:{order.currency}:{order.total_cents}"
+    return hmac.digest(
+        settings.jwt_secret.get_secret_value().encode(), payload.encode(), "sha256"
+    ).hex()
+
+
+def demo_link(db: Session, oid: int, uid: int) -> dict[str, str]:
+    """Only the owner can issue a short-lived order-specific QR."""
+    order = repo.locked(db, oid, uid)
+    if not order or order.status != "pending":
+        raise HTTPException(404, "Pending order not found")
+    return {"proof": _proof(order)}
+
+
+def confirm_demo(db: Session, oid: int, proof: str) -> dict[str, str]:
+    """Redeem a QR once without recording revenue or consuming inventory."""
+    import hmac
+
+    from app.models import Confirmation
+    from app.orders.repository import order as lock_order
+
+    order = lock_order(db, oid, None)
+    if not order or not hmac.compare_digest(_proof(order), proof):
+        raise HTTPException(403, "Invalid checkout link")
+    if order.status == "pending":
+        restore(db, order)
+        order.status = "confirmed"
+        db.add(Confirmation(order_id=order.id))
+        db.commit()
+    elif order.status != "confirmed":
+        raise HTTPException(409, "Order unavailable")
+    return {"status": "confirmed"}

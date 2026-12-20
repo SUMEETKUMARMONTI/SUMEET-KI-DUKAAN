@@ -56,7 +56,7 @@ def expire(oid: int) -> None:
     name="shop.confirm", autoretry_for=(OSError,), retry_backoff=True, max_retries=3
 )
 def confirm(cid: int) -> None:
-    """Deliver one paid-order email using the configured transport."""
+    """Deliver one order email using the configured transport."""
     with Session(engine) as db:
         row = repo.delivery(db, cid)
         if not row:
@@ -68,7 +68,11 @@ def confirm(cid: int) -> None:
         msg["Subject"] = f"SUMEET KI DUKAAN order #{order.id} confirmed"
         msg["Message-ID"] = f"<order-{order.id}@shopsphere.test>"
         msg.set_content(
-            f"Thank you for your order! We received {order.currency} {order.total_cents//100}.{order.total_cents%100:02d} for order #{order.id}."
+            f"Your demo order #{order.id} is confirmed.\n"
+            f"Demo total: {order.currency} {order.total_cents / 100:.2f}\n"
+            "No money was charged and no items will be shipped."
+            if order.status == "confirmed"
+            else f"Thank you for your order! We received {order.currency} {order.total_cents//100}.{order.total_cents%100:02d} for order #{order.id}."
         )
         deliver(msg)
         receipt.sent_at = datetime.now(UTC)

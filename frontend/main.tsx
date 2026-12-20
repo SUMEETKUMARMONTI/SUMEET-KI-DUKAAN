@@ -308,21 +308,24 @@ function App() {
       go("receipt");
     });
   useEffect(() => {
-    if (!waiting || !order || view !== "receipt") return;
+    if (!order || order.status !== "pending" || view !== "receipt") return;
     let live = true,
       tries = 0;
-    const timer = setInterval(async () => {
-      try {
-        const d = await api<Order>("orders/" + order.id);
-        if (live && d.status !== "pending") {
-          setOrder(d);
-          setWaiting(false);
+    const timer = setInterval(
+      async () => {
+        try {
+          const d = await api<Order>("orders/" + order.id);
+          if (live && d.status !== "pending") {
+            setOrder(d);
+            setWaiting(false);
+          }
+        } catch {
+          clearInterval(timer);
         }
-      } catch {
-        clearInterval(timer);
-      }
-      if (++tries >= 10) clearInterval(timer);
-    }, 2000);
+        if (++tries >= (waiting ? 10 : 360)) clearInterval(timer);
+      },
+      waiting ? 2000 : 5000,
+    );
     return () => {
       live = false;
       clearInterval(timer);
@@ -1180,8 +1183,8 @@ function App() {
                     </label>
                     <p>
                       Prices are checked again when you reserve. Reservations
-                      expire in 30 minutes. The QR demo leaves your order
-                      pending.
+                      expire in 30 minutes. The QR demo confirms your order
+                      without a charge or shipment.
                     </p>
                     <button disabled={busy} className="primary">
                       Reserve and continue
@@ -1226,6 +1229,9 @@ function App() {
                   <b className="capitalize">{order.status}</b>
                   {order.shipping_address}
                   {lines(order)}
+                  {order.status === "confirmed" && (
+                    <p>Demo order confirmed. No charge or shipment.</p>
+                  )}
                   {order.status === "delivered" &&
                     order.items.map((i) => (
                       <button

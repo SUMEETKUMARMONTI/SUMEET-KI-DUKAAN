@@ -1,7 +1,7 @@
 from typing import Annotated
 
 import stripe
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -44,3 +44,23 @@ async def webhook(request: Request, db: DB) -> None:
     except (ValueError, stripe.SignatureVerificationError):
         raise HTTPException(400, "Invalid webhook") from None
     await run_in_threadpool(service.process, db, dict(event))
+
+
+@router.post("/orders/{oid}/demo")
+def demo(
+    oid: Id,
+    user: Annotated[User, Depends(require_customer)],
+    db: DB,
+    response: Response,
+) -> dict[str, str]:
+    """Issue an order-specific checkout capability."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.demo_link(db, oid, user.id)
+
+
+@router.post("/orders/{oid}/demo/confirm")
+def redeem(
+    oid: Id, proof: Annotated[str, Body(embed=True, pattern="^[a-f0-9]{64}$")], db: DB
+) -> dict[str, str]:
+    """Confirm a simulated checkout from the scanning device."""
+    return service.confirm_demo(db, oid, proof)

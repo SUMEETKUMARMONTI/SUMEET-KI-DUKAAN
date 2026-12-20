@@ -67,7 +67,15 @@ def all_orders(
     page: Page = 1,
     page_size: Size = 20,
     status: (
-        Literal["pending", "paid", "shipped", "delivered", "cancelled", "refunded"]
+        Literal[
+            "pending",
+            "confirmed",
+            "paid",
+            "shipped",
+            "delivered",
+            "cancelled",
+            "refunded",
+        ]
         | None
     ) = None,
 ) -> list[Summary]:
