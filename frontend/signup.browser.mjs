@@ -1,3 +1,4 @@
+import jsQR from "jsqr";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
@@ -197,6 +198,38 @@ try {
         "12 Market Street, Pune",
       );
       await btn("Reserve and continue").click();
+      await page.locator(".demo-pay > svg").first().waitFor();
+      const link = page.getByRole("link", { name: "Open demo on this device" });
+      const url = await link.getAttribute("href");
+      assert.equal(new URL(url).origin, origin);
+      assert.match(new URL(url).hash, /^#demo-payment\/INR\/\d+$/);
+      const pixels = await page
+        .locator(".demo-pay > svg")
+        .evaluate(async (svg) => {
+          const image = new Image();
+          image.src =
+            "data:image/svg+xml;charset=utf-8," +
+            encodeURIComponent(new XMLSerializer().serializeToString(svg));
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 300;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, 300, 300);
+          ctx.drawImage(image, 0, 0, 300, 300);
+          return Array.from(ctx.getImageData(0, 0, 300, 300).data);
+        });
+      assert.equal(jsQR(Uint8ClampedArray.from(pixels), 300, 300)?.data, url);
+      console.log("Checkout QR decoded");
+      const demo = await page.context().newPage();
+      await demo.goto(url);
+      await demo.getByRole("button", { name: "Simulate payment" }).click();
+      await demo.getByText("Simulation complete").waitFor();
+      await demo.close();
+      await btn("Refresh status").click();
+      await page.getByText("pending", { exact: true }).waitFor();
+      await btn("Cancel order").waitFor();
+
       page.once("dialog", (dialog) => dialog.accept());
       await btn("Cancel order").click();
       await page.getByText("cancelled", { exact: true }).waitFor();

@@ -39,6 +39,7 @@ import {
 } from "./api";
 import Customer, { type Panel } from "./Customer";
 import VerifyEmail from "./VerifyEmail";
+import { DemoScreen } from "./DemoPayment";
 import Payment from "./Payment";
 import Admin from "./Admin";
 import Reviews from "./Reviews";
@@ -1178,8 +1179,9 @@ function App() {
                       />
                     </label>
                     <p>
-                      Prices are checked again when you reserve. Complete test
-                      payment within 30 minutes.
+                      Prices are checked again when you reserve. Reservations
+                      expire in 30 minutes. The QR demo leaves your order
+                      pending.
                     </p>
                     <button disabled={busy} className="primary">
                       Reserve and continue
@@ -1313,4 +1315,6 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  location.hash.startsWith("#demo-payment/") ? <DemoScreen /> : <App />,
+);

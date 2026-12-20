@@ -5,6 +5,7 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
+import { DemoQR } from "./DemoPayment";
 import { loadStripe } from "@stripe/stripe-js";
 import { api, money, type Order } from "./api";
 const key = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
@@ -43,13 +44,15 @@ function Card({ order, done }: { order: Order; done: () => void }) {
     </form>
   );
 }
-export default function Payment({
-  order,
-  done,
-}: {
-  order: Order;
-  done: () => void;
-}) {
+export default function Payment(props: { order: Order; done: () => void }) {
+  return (
+    <>
+      <DemoQR order={props.order} />
+      {stripe && <StripePayment {...props} />}
+    </>
+  );
+}
+function StripePayment({ order, done }: { order: Order; done: () => void }) {
   const [secret, set] = useState(""),
     [error, fail] = useState("");
   useEffect(() => {
@@ -61,13 +64,6 @@ export default function Payment({
         .then((d) => set(d.client_secret))
         .catch((e) => fail(e.message));
   }, [order.id]);
-  if (!stripe)
-    return (
-      <p>
-        Test payments are off. Your order is pending. Configure the Stripe test
-        keys to enable card entry.
-      </p>
-    );
   if (!secret) return <p>{error || "Preparing secure payment…"}</p>;
   return (
     <Elements stripe={stripe} options={{ clientSecret: secret }}>

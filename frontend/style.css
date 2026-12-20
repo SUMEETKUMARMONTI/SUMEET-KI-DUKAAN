@@ -772,3 +772,66 @@ main {
   opacity: 0.65;
   cursor: default;
 }
+
+.demo-shell {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: #f7f5f0;
+  padding: 18px;
+}
+.demo-pay {
+  margin: 16px auto;
+  width: min(100%, 400px);
+  padding: 24px 16px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid #e4e0d7;
+  border-radius: 22px;
+  background: #fff;
+  text-align: center;
+  box-shadow: 0 8px 32px #25231e09;
+}
+.demo-pay .demo-label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: #ffebd9;
+  color: #8b390e;
+  border-radius: 20px;
+  padding: 6px 14px;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.demo-pay :is(h1, h2, h3) {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.demo-pay strong {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.demo-pay svg {
+  max-width: 100%;
+  height: auto;
+}
+.demo-pay p {
+  font-size: 14px;
+  color: #56564f;
+  max-width: 30ch;
+}
+.demo-pay a:not(.primary) {
+  text-decoration: underline;
+}
+.demo-pay .primary {
+  justify-content: center;
+  max-width: 100%;
+  white-space: normal;
+}
