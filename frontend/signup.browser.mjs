@@ -221,8 +221,9 @@ try {
         });
       assert.equal(jsQR(Uint8ClampedArray.from(pixels), 300, 300)?.data, url);
       console.log("Checkout QR decoded");
-      const demo = await page.context().newPage();
-      await demo.goto(url);
+      const popup = page.waitForEvent("popup");
+      await link.click();
+      const demo = await popup;
       await demo.getByRole("button", { name: "Simulate payment" }).click();
       await demo.getByText("Simulation complete").waitFor();
       await demo.close();
