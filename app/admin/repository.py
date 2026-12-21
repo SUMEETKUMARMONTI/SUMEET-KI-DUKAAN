@@ -60,7 +60,10 @@ def inventory(
     """Page through all products, including unpublished entries."""
     stmt = select(Product, Category).join(Category)
     if q:
-        stmt = stmt.where(func.lower(Product.name).contains(q.lower(), autoescape=True))
+        stmt = stmt.where(
+            func.lower(Product.name).contains(q.lower(), autoescape=True)
+            | Product.slug.contains(q.lower(), autoescape=True)
+        )
     if low:
         stmt = stmt.where(Product.active.is_(True), Product.stock <= LOW)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0

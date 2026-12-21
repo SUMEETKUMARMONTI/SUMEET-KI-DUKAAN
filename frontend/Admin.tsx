@@ -95,7 +95,7 @@ function Editor({
   item: Item | null;
   categories: Category[];
   close: () => void;
-  saved: () => void;
+  saved: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -123,7 +123,25 @@ function Editor({
         item ? "PUT" : "POST",
         payload,
       );
-      saved();
+      saved("Product saved");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function archive() {
+    if (
+      !item ||
+      !confirm(
+        `Archive ${item.name}? This hides it from the store and discards unsaved edits. Order history is preserved.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      await api("products/" + item.id, "DELETE");
+      saved("Product archived");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -205,7 +223,12 @@ function Editor({
       </label>
       <ImageEditor initial={item?.images ?? []} />
       {error && <p role="alert">{error}</p>}
-      <div className="row">
+      <div className="row flex-wrap">
+        {item?.active && (
+          <button type="button" disabled={busy} onClick={archive}>
+            Archive product
+          </button>
+        )}
         <button type="button" disabled={busy} onClick={close}>
           Discard
         </button>
@@ -483,9 +506,9 @@ export default function Admin() {
                   item={editing}
                   categories={categories}
                   close={() => tab("Inventory", low)}
-                  saved={() => {
+                  saved={(message) => {
                     edit(undefined);
-                    notify("Product saved");
+                    notify(message);
                     refresh();
                   }}
                 />
@@ -503,7 +526,7 @@ export default function Admin() {
                       <input
                         name="q"
                         aria-label="Search inventory"
-                        placeholder="Product name"
+                        placeholder="Product name or slug"
                         defaultValue={q}
                         maxLength={100}
                       />{" "}

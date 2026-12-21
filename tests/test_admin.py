@@ -74,6 +74,11 @@ def test_inventory(shop: tuple[TestClient, Engine]) -> None:
     c, engine = shop
     _admin()
     item = c.get("admin/products?q=Title%201").json()["items"][0]
+    with Session(engine) as db:
+        db.get(Product, 1).slug = "unique-test-slug"
+        db.commit()
+    assert c.get("admin/products?q=UNIQUE-TEST").json()["total"] == 1
+    assert c.get("admin/products?q=%25").json()["total"] == 0
     body = {k: v for k, v in item.items() if k not in {"id", "category"}}
     with Session(engine) as db:
         db.get(Product, 1).stock = 4
@@ -81,6 +86,9 @@ def test_inventory(shop: tuple[TestClient, Engine]) -> None:
     assert c.put("products/1?expected_stock=5", json=body).status_code == 409
     assert c.get("products/1").json()["stock"] == 4
     assert c.delete("products/1").status_code == 204
+    assert c.get("products/1").status_code == 404
+    archived = c.get("admin/products?q=unique-test-slug").json()["items"]
+    assert len(archived) == 1 and archived[0]["active"] is False
     assert c.get("admin/products?low=true").json()["total"] == 1
     assert c.get("admin/products").json()["total"] == 2
     assert c.put("products/1?expected_stock=4", json=body).status_code == 200
