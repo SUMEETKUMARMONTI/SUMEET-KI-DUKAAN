@@ -199,6 +199,8 @@ function Related({
 export function ProductDetail(
   props: Actions & {
     logged: boolean;
+    reviewed: boolean;
+    onReview: (feedback: { rating: number; body: string }) => void;
     quantity: number;
     change: (n: number) => void;
     bag: () => void;
@@ -230,7 +232,7 @@ export function ProductDetail(
             <Save {...props} />
           </div>
           <h2>{p.name}</h2>
-          <Rating id={p.id} />
+          <Rating key={String(props.reviewed)} id={p.id} />
           <Price p={p} />
           <strong className="stock">
             {!p.stock
@@ -315,7 +317,15 @@ export function ProductDetail(
               ))}
             </dl>
           ),
-          Reviews: <Reviews id={p.id} logged={logged} admin={admin} />,
+          Reviews: (
+            <Reviews
+              id={p.id}
+              logged={logged}
+              admin={admin}
+              reviewed={props.reviewed}
+              onReview={props.onReview}
+            />
+          ),
         }}
       />
       <Related p={p} cards={cards} />

@@ -26,11 +26,22 @@ import { Bag, Checkout, Receipt, Timeline } from "./Checkout";
 import "./checkout.css";
 import { lazy, Suspense } from "react";
 import "./admin.css";
-const Payment = lazy(() => import("./Payment"));
+function ModuleUnavailable() {
+  return (
+    <p role="alert">
+      This feature couldn't load. Refresh the page and sign in again. Check your
+      order history before retrying a payment.
+    </p>
+  );
+}
+const unavailable = () => ({ default: ModuleUnavailable });
+const Payment = lazy(() => import("./Payment").catch(unavailable));
 const DemoScreen = lazy(() =>
-  import("./DemoPayment").then((m) => ({ default: m.DemoScreen })),
+  import("./DemoPayment")
+    .then((m) => ({ default: m.DemoScreen }))
+    .catch(unavailable),
 );
-const Admin = lazy(() => import("./Admin"));
+const Admin = lazy(() => import("./Admin").catch(unavailable));
 import Home from "./Home";
 import { catalog, initial } from "./catalog";
 import Listing from "./Listing";
@@ -572,6 +583,23 @@ function App() {
                 key={p.id}
                 {...actions(p)}
                 logged={!!email}
+                reviewed={!!panel?.reviews.some((r) => r.product_id === p.id)}
+                onReview={(feedback) =>
+                  setPanel(
+                    (prev) =>
+                      prev && {
+                        ...prev,
+                        reviews: [
+                          {
+                            ...feedback,
+                            product_id: p.id,
+                            product_name: p.name,
+                          },
+                          ...prev.reviews.filter((r) => r.product_id !== p.id),
+                        ],
+                      },
+                  )
+                }
                 quantity={qty}
                 change={setQuantity}
                 bag={bag}

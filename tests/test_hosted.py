@@ -55,8 +55,10 @@ def test_hosted_storefront(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
     monkeypatch.setattr(main, "app", stub)
     client = TestClient(build_app(tmp_path))
     assert client.get("/").text == "SUMEET KI DUKAAN"
+    assert client.get("/").headers["cache-control"] == "no-cache"
     for path in ("/signup", "/admin/signup", "/login", "/admin/login", "/verify-email"):
         assert client.get(path).text == "SUMEET KI DUKAAN"
+        assert client.get(path).headers["cache-control"] == "no-cache"
         assert client.get(path + "/").text == "SUMEET KI DUKAAN"
     assert client.get("/api/missing").status_code == 404
     response = client.get("/api/sample")

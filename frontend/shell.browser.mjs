@@ -43,6 +43,10 @@ try {
       })),
     ];
     let staff = false;
+    let reviewed = false;
+    if (width === 768) {
+      await page.route("**/assets/Payment-*.js", (route) => route.abort());
+    }
     await page.route("**/api/v1/**", (route) => {
       const path = new URL(route.request().url()).pathname;
       const cart = {
@@ -112,6 +116,34 @@ try {
       if (path.endsWith("/admin/orders")) return route.fulfill({ json: [] });
       const response = responses[path.replace("/api/v1", "")];
       if (response) return route.fulfill({ json: response });
+      if (path.endsWith("/products/1/reviews")) {
+        const feedback = {
+          id: 2,
+          rating: 3,
+          body: "Test review",
+          created_at: "2026-01-02",
+        };
+        if (route.request().method() === "POST") {
+          reviewed = true;
+          return route.fulfill({ status: 201, json: feedback });
+        }
+        if (reviewed)
+          return route.fulfill({
+            json: {
+              average: 4,
+              total: 2,
+              items: [
+                feedback,
+                {
+                  id: 1,
+                  rating: 5,
+                  body: "Great sound",
+                  created_at: "2026-01-01",
+                },
+              ],
+            },
+          });
+      }
       const rating = path.includes("/1/") ? 5 : 2;
       return route.fulfill({
         json: path.endsWith("/reviews")
@@ -227,6 +259,22 @@ try {
     await page.locator('input[name="password"]').fill("test-input-only");
     await btn("Sign in").click();
     await page.getByText("Signed in", { exact: true }).waitFor();
+    if (width === 1280) {
+      await btn("View Pebble Pocket Speaker").first().click();
+      await page.getByRole("tab", { name: "Reviews" }).click();
+      await page.getByRole("combobox", { name: "Rating" }).selectOption("3");
+      await page.getByLabel("Your review").fill("Test review");
+      await btn("Publish review").click();
+      await page.getByText("Review published.").waitFor();
+      await page.locator(".offer h2").scrollIntoViewIfNeeded();
+      await page
+        .locator(".offer .score")
+        .filter({ hasText: "4.0 (2)" })
+        .waitFor();
+      await page.getByRole("tab", { name: "Description" }).click();
+      await page.getByRole("tab", { name: "Reviews" }).click();
+      assert.equal(await btn("Publish review").count(), 0);
+    }
     await btn("Shopping bag").click();
     await btn("Checkout").waitFor();
     await fits();
@@ -238,7 +286,10 @@ try {
     await btn("Review order").click();
     await fits();
     await btn("Reserve and continue").click();
-    await page.getByText("Open demo on this device").waitFor();
+    if (width === 768) {
+      await page.getByText(/This feature couldn't load/).waitFor();
+      assert.ok(await btn("Cancel order").isEnabled());
+    } else await page.getByText("Open demo on this device").waitFor();
     await fits();
     await btn("Refresh status").click();
     await page.getByRole("heading", { name: "Demo order confirmed" }).waitFor();

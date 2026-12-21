@@ -78,6 +78,9 @@ async def headers(request: Request, call_next: RequestResponseEndpoint) -> Respo
     )
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    elif response.headers.get("content-type", "").startswith("text/html"):
+        # Revalidate the entry point so it references the current build's chunks.
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 

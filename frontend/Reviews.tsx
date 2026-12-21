@@ -60,10 +60,14 @@ export default function Reviews({
   id,
   logged,
   admin,
+  reviewed,
+  onReview,
 }: {
   id: number;
   logged: boolean;
   admin: boolean;
+  reviewed: boolean;
+  onReview: (feedback: { rating: number; body: string }) => void;
 }) {
   const path = "products/" + id + "/reviews";
   const [page, setPage] = useState(1),
@@ -90,12 +94,17 @@ export default function Reviews({
     setBusy(true);
     const form = new FormData(e.currentTarget);
     try {
-      await api(path, "POST", {
-        rating: Number(form.get("rating")),
-        body: form.get("body"),
-      });
+      const feedback = await api<{ rating: number; body: string }>(
+        path,
+        "POST",
+        {
+          rating: Number(form.get("rating")),
+          body: form.get("body"),
+        },
+      );
       setPage(1);
       invalidateRating(id);
+      onReview({ rating: feedback.rating, body: feedback.body });
       setPosted(true);
     } catch (e) {
       fail((e as Error).message);
@@ -146,7 +155,9 @@ export default function Reviews({
       {error && <p role="alert">{error}</p>}
       {posted ? (
         <p role="status">Review published.</p>
-      ) : admin ? null : logged ? (
+      ) : admin ? null : reviewed ? (
+        <p>You already reviewed this item.</p>
+      ) : logged ? (
         <form className="stack" onSubmit={submit}>
           <p>Received this item? You can review it once after delivery.</p>
           <label>
