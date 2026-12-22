@@ -47,7 +47,7 @@ try {
     if (width === 768) {
       await page.route("**/assets/Payment-*.js", (route) => route.abort());
     }
-    await page.route("**/api/v1/**", (route) => {
+    await page.route("**/api/v1/**", async (route) => {
       const path = new URL(route.request().url()).pathname;
       const cart = {
         items: [
@@ -114,6 +114,15 @@ try {
           },
         });
       if (path.endsWith("/admin/orders")) return route.fulfill({ json: [] });
+      if (path.endsWith("/orders")) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        return route.fulfill({
+          json: [
+            { ...responses["/orders/42"], created_at: "2026-01-01T00:00:00Z" },
+          ],
+        });
+      }
+      if (path.endsWith("/auth/logout")) return route.fulfill({ status: 204 });
       const response = responses[path.replace("/api/v1", "")];
       if (response) return route.fulfill({ json: response });
       if (path.endsWith("/products/1/reviews")) {
@@ -294,6 +303,10 @@ try {
     await btn("Refresh status").click();
     await page.getByRole("heading", { name: "Demo order confirmed" }).waitFor();
     await fits();
+    await btn("Order history").click();
+    await btn("Account").click();
+    await btn("Sign out").click();
+    await btn("Sign out").waitFor({ state: "detached" });
     await page.goto("http://127.0.0.1:4183/admin/login");
     await page.locator('input[name="email"]').fill("admin@example.com");
     await page.locator('input[name="password"]').fill("staff-input-only");

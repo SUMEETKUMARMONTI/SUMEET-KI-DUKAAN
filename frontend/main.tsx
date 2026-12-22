@@ -439,6 +439,7 @@ function App() {
     ((view === "forgot-password" || view === "reset-password") &&
       recoveryReturn.current === "admin-login");
   const links = {
+    busy,
     all: () => {
       setSearch("");
       browse(initial);
@@ -850,7 +851,11 @@ function App() {
                     </>
                   )}
                   {!admin && (
-                    <button className="primary" onClick={() => history()}>
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => history()}
+                    >
                       Order history
                     </button>
                   )}
@@ -1028,10 +1033,12 @@ function App() {
                       Cancel order
                     </button>
                   )}
-                  <button onClick={() => receipt(order.id)}>
+                  <button disabled={busy} onClick={() => receipt(order.id)}>
                     Refresh status
                   </button>
-                  <button onClick={() => history()}>Order history</button>
+                  <button disabled={busy} onClick={() => history()}>
+                    Order history
+                  </button>
                 </Receipt>
               )}
             </section>

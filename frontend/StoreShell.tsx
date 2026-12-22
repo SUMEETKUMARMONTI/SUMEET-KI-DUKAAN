@@ -22,6 +22,7 @@ import { api, money, type Product } from "./api";
 import { Badge, Button, Dropdown, Input, Modal } from "./ui";
 
 type Links = {
+  busy: boolean;
   all: () => void;
   home: () => void;
   account: () => void;
@@ -159,14 +160,19 @@ function Suggestions({ query, change, submit, show, home }: Props) {
   );
 }
 export function Navbar(props: Props) {
-  const { all, home, account, bag, saved, orders, count, signedIn } = props;
+  const { busy, all, home, account, bag, saved, orders, count, signedIn } =
+    props;
   const [drawer, set] = useState(false);
   const links = (
     <>
-      <button onClick={account}>
+      <button disabled={busy} onClick={account}>
         {signedIn ? "My profile" : "Sign in to shop"}
       </button>
-      {orders && <button onClick={orders}>My orders</button>}
+      {orders && (
+        <button disabled={busy} onClick={orders}>
+          My orders
+        </button>
+      )}
       <button onClick={saved}>Wishlist</button>
     </>
   );
@@ -201,7 +207,7 @@ export function Navbar(props: Props) {
             <Heart />
           </button>
           <div className="account-links">
-            <button aria-label="Account" onClick={account}>
+            <button aria-label="Account" disabled={busy} onClick={account}>
               <UserRound />
               <span>{signedIn ? "Account" : "Sign in"}</span>
             </button>
@@ -236,7 +242,7 @@ export function Navbar(props: Props) {
     </header>
   );
 }
-export function Footer({ all, account, saved, orders }: Links) {
+export function Footer({ busy, all, account, saved, orders }: Links) {
   const [preview, set] = useState(false);
   return (
     <footer className="store-footer">
@@ -282,8 +288,14 @@ export function Footer({ all, account, saved, orders }: Links) {
             <h3>Explore</h3>
             <button onClick={all}>Shop all</button>
             <button onClick={saved}>My wishlist</button>
-            <button onClick={account}>My account</button>
-            {orders && <button onClick={orders}>View orders</button>}
+            <button disabled={busy} onClick={account}>
+              My account
+            </button>
+            {orders && (
+              <button disabled={busy} onClick={orders}>
+                View orders
+              </button>
+            )}
           </div>
           <div>
             <h3>Get in touch</h3>
